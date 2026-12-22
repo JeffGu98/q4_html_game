@@ -1,0 +1,3293 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>2026_Q4_部门工位排班与人效核算表_v5.0.xlsx</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        /* 全局 Excel 极简办公风格与字体 */
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Microsoft YaHei", "PingFang SC", sans-serif;
+            background-color: #f3f2f1;
+            color: #201f1e;
+            user-select: none;
+            overflow-x: hidden;
+        }
+
+        .num-cell {
+            font-variant-numeric: tabular-nums;
+            font-family: "Consolas", "SFMono-Regular", "Segoe UI", monospace;
+        }
+
+        /* Excel 按钮风格 */
+        .excel-btn {
+            background-color: #ffffff;
+            border: 1px solid #d1d5db;
+            border-radius: 3px;
+            padding: 4px 10px;
+            font-size: 12px;
+            color: #374151;
+            transition: all 0.12s ease;
+            cursor: pointer;
+        }
+        .excel-btn:hover:not(:disabled) {
+            background-color: #f3f4f6;
+            border-color: #9ca3af;
+        }
+        .excel-btn:disabled {
+            opacity: 0.45;
+            cursor: not-allowed;
+        }
+        .excel-btn-primary {
+            background-color: #217346;
+            border-color: #185c37;
+            color: #ffffff;
+            font-weight: 600;
+        }
+        .excel-btn-primary:hover:not(:disabled) {
+            background-color: #185c37;
+            border-color: #12482b;
+        }
+
+        /* 棋盘单元格样式 */
+        .grid-cell {
+            border-right: 1px solid #d4d4d4;
+            border-bottom: 1px solid #d4d4d4;
+            background-color: #ffffff;
+            transition: background-color 0.12s ease, box-shadow 0.12s ease;
+            position: relative;
+        }
+        .grid-cell:hover {
+            background-color: #f8fafc;
+        }
+        .grid-cell.selected {
+            box-shadow: inset 0 0 0 2px #217346;
+            background-color: #f0fdf4 !important;
+            z-index: 10;
+        }
+        /* 双向分色联动高亮 */
+        .grid-cell.linked-in {
+            box-shadow: inset 0 0 0 2px #2563eb;
+            background-color: #eff6ff !important;
+        }
+        .grid-cell.linked-out {
+            box-shadow: inset 0 0 0 2px #16a34a;
+            background-color: #f0fdf4 !important;
+        }
+        .grid-cell.linked-both {
+            box-shadow: inset 0 0 0 2px #0d9488;
+            background-color: #f0fdfa !important;
+        }
+        .grid-cell.linked-pressure {
+            outline: 2px dashed #dc2626;
+            outline-offset: -2px;
+            background-color: #fef2f2 !important;
+        }
+        /* 地形偏好提示区 */
+        .grid-cell.zone-hint {
+            background-image: repeating-linear-gradient(
+                -45deg,
+                rgba(33, 115, 70, 0.05),
+                rgba(33, 115, 70, 0.05) 6px,
+                rgba(33, 115, 70, 0.12) 6px,
+                rgba(33, 115, 70, 0.12) 12px
+            );
+        }
+        .grid-cell.debuffed {
+            background-color: #fef2f2;
+        }
+        .grid-cell.calc-flash {
+            background-color: #dcfce7 !important;
+            box-shadow: inset 0 0 0 2px #16a34a;
+        }
+
+        /* 拖拽状态与茶水间待岗格子 */
+        .drag-over {
+            box-shadow: inset 0 0 0 2px #d97706 !important;
+            background-color: #fffbeb !important;
+        }
+        .dragging-source {
+            opacity: 0.45;
+        }
+        .bench-slot {
+            border: 1px dashed #cbd5e1;
+            background-color: #ffffff;
+            transition: all 0.12s ease;
+            position: relative;
+        }
+        .bench-slot:hover {
+            border-color: #94a3b8;
+            background-color: #f8fafc;
+        }
+        .bench-slot.selected {
+            border: 2px solid #217346;
+            background-color: #f0fdf4 !important;
+        }
+
+        /* 实时收益差值浮动角标 */
+        .delta-badge {
+            position: absolute;
+            top: 2px;
+            left: 50%;
+            transform: translateX(-50%);
+            z-index: 25;
+            padding: 1px 6px;
+            border-radius: 3px;
+            font-size: 10px;
+            font-weight: 700;
+            white-space: nowrap;
+            pointer-events: none;
+            box-shadow: 0 1px 3px rgba(0, 0, 0, 0.18);
+        }
+
+        /* 稀有度左侧细边条 */
+        .rarity-1 { border-left: 3px solid #9ca3af; }
+        .rarity-2 { border-left: 3px solid #2563eb; }
+        .rarity-3 { border-left: 3px solid #7c3aed; }
+        .rarity-4 { border-left: 3px solid #d97706; }
+
+        /* 流派标签颜色（低饱和度商务风） */
+        .fac-juan { background-color: #fee2e2; color: #991b1b; }
+        .fac-fish { background-color: #e0f2fe; color: #075985; }
+        .fac-ppt  { background-color: #fef3c7; color: #92400e; }
+        .fac-ops  { background-color: #dcfce7; color: #166534; }
+        .fac-ai   { background-color: #f3e8ff; color: #6b21a8; }
+
+        /* 细滚动条 */
+        ::-webkit-scrollbar { width: 6px; height: 6px; }
+        ::-webkit-scrollbar-track { background: #f1f1f1; }
+        ::-webkit-scrollbar-thumb { background: #c1c1c1; border-radius: 3px; }
+        ::-webkit-scrollbar-thumb:hover { background: #a1a1a1; }
+    </style>
+</head>
+<body class="min-h-screen flex flex-col">
+
+    <!-- ==================== 游戏主界面（伪装为 Excel） ==================== -->
+    <div id="game-app" class="flex flex-col min-h-screen">
+        <!-- 1. 顶部 Excel 绿色标题栏 -->
+        <header class="bg-[#217346] text-white px-3 py-1.5 flex items-center justify-between text-xs select-none shrink-0 gap-2">
+            <div class="flex items-center gap-2 overflow-hidden">
+                <svg class="w-4 h-4 fill-current shrink-0" viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8l-6-6zm-1 2l5 5h-5V4zM8.5 17.5l2.2-3.5-2-3.5h1.8l1.2 2.3 1.2-2.3h1.7l-2 3.5 2.2 3.5h-1.8l-1.3-2.4-1.4 2.4H8.5z"/></svg>
+                <span id="doc-title-text" class="font-semibold truncate">2026_Q4_部门工位排班与人效核算表_v5.0.xlsx</span>
+                <span id="ui-ipo-badge" class="hidden text-[10px] bg-amber-400 text-amber-950 font-bold px-1.5 py-0.5 rounded shrink-0">已上市 IPO</span>
+                <span class="hidden md:inline text-[11px] bg-white/15 px-1.5 py-0.5 rounded shrink-0">自动计算: 开启</span>
+                <span id="ui-save-status" class="hidden sm:inline text-[11px] bg-white/15 px-1.5 py-0.5 rounded shrink-0">本地存档: 就绪</span>
+            </div>
+            <div class="flex items-center gap-1.5 shrink-0 flex-wrap justify-end">
+                <select id="ui-difficulty-select" onchange="changeDifficulty(this.value)" title="调整季度 KPI 考核倍率（即时生效）"
+                    class="bg-[#185c37] text-white border border-white/25 rounded px-1.5 py-0.5 text-[11px] outline-none cursor-pointer">
+                    <option value="0.75">考核: 轻松 (0.75×)</option>
+                    <option value="1">考核: 标准 (1×)</option>
+                    <option value="1.5">考核: 严格 (1.5×)</option>
+                    <option value="2.2">考核: 狼性 (2.2×)</option>
+                    <option value="3.5">考核: 炼狱 (3.5×)</option>
+                </select>
+                <button onclick="openSynergyModal()" class="bg-white/15 hover:bg-white/25 px-2 py-0.5 rounded text-[11px] transition">流派羁绊</button>
+                <button onclick="openGuideModal('all')" class="bg-white/15 hover:bg-white/25 px-2 py-0.5 rounded text-[11px] transition">员工图鉴 (48)</button>
+                <button onclick="openSaveSyncModal()" class="bg-white/15 hover:bg-white/25 px-2 py-0.5 rounded text-[11px] transition">存档同步</button>
+                <button id="btn-restart" onclick="handleRestartClick()" class="bg-white/15 hover:bg-white/25 px-2 py-0.5 rounded text-[11px] transition">新开报表</button>
+                <button onclick="toggleBossMode()" title="快捷键 Esc 或双击 Shift" class="bg-white/20 hover:bg-white/30 px-2 py-0.5 rounded text-[11px] font-medium transition">视图切换 (Esc)</button>
+            </div>
+        </header>
+
+        <!-- 2. 伪装 Ribbon 功能区：核心指标与结算操作 -->
+        <section class="bg-[#f8f9fa] border-b border-gray-300 px-3 py-2 flex flex-wrap items-center justify-between gap-2.5 text-xs shrink-0">
+            <div class="flex flex-wrap items-center gap-3 sm:gap-4">
+                <div class="border-r border-gray-300 pr-3">
+                    <div class="text-[10px] text-gray-500">当前核算周期</div>
+                    <div id="ui-period" class="font-bold text-gray-900 num-cell">2026 Q1 · 第 1/3 月</div>
+                </div>
+                <div class="border-r border-gray-300 pr-3 min-w-[165px]">
+                    <div class="flex items-center justify-between text-[10px] text-gray-500 mb-0.5">
+                        <span>季度 KPI 进度</span>
+                        <span id="ui-kpi-text" class="font-semibold text-gray-800 num-cell">0 / 650</span>
+                    </div>
+                    <div class="w-full h-2 bg-gray-200 rounded-full overflow-hidden">
+                        <div id="ui-kpi-bar" class="h-full bg-[#217346] transition-all duration-300" style="width: 0%;"></div>
+                    </div>
+                </div>
+                <div class="border-r border-gray-300 pr-3">
+                    <div class="text-[10px] text-gray-500">本月预计人效</div>
+                    <div id="ui-month-output" class="font-bold text-[#185c37] num-cell text-sm">+0</div>
+                </div>
+                <div class="border-r border-gray-300 pr-3">
+                    <div class="text-[10px] text-gray-500">招聘预算</div>
+                    <div id="ui-budget" class="font-bold text-amber-700 num-cell text-sm">¥12</div>
+                </div>
+                <div>
+                    <div class="text-[10px] text-gray-500">在岗编制</div>
+                    <div id="ui-headcount" class="font-semibold text-gray-800 num-cell">0 / 20</div>
+                </div>
+            </div>
+
+            <div class="flex items-center gap-2 shrink-0">
+                <button id="btn-undo" onclick="performUndo()" disabled title="撤销本回合上一步操作 (Ctrl+Z)" class="excel-btn text-gray-700">
+                    ↶ 撤销
+                </button>
+                <button id="btn-fire" onclick="fireSelectedUnit()" class="excel-btn text-red-700 border-red-300 hover:bg-red-50 hidden">
+                    优化员工
+                </button>
+                <button id="btn-settle" onclick="runMonthlySettlement()" class="excel-btn excel-btn-primary px-3.5 py-1.5 text-xs">
+                    ▶ 执行本月核算
+                </button>
+            </div>
+        </section>
+
+        <!-- 3. Excel 公式栏 (fx) + 零抖动收益差值预览 -->
+        <section class="bg-white border-b border-gray-300 px-2 h-8 flex items-center gap-2 text-xs shrink-0 overflow-hidden">
+            <div id="ui-cell-ref" class="w-12 text-center font-semibold text-gray-700 border-r border-gray-300 pr-2 num-cell shrink-0">A1</div>
+            <div class="text-gray-400 italic font-serif font-bold px-1 shrink-0">fx</div>
+            <div id="ui-formula-bar" class="flex-1 min-w-0 text-gray-700 truncate num-cell text-[11px]">
+                =SUM(A1:E4) // 支持直接拖拽或点击换座，悬停目标工位自动预览收益差值
+            </div>
+            <div id="ui-delta-bar" class="hidden items-center h-6 px-2 rounded text-[11px] leading-none font-bold num-cell shrink-0"></div>
+        </section>
+
+        <!-- 4A. 主工作区（Sheet1） -->
+        <main id="sheet-1-view" class="flex-1 flex flex-col lg:flex-row overflow-hidden">
+            <!-- 左侧：审计横幅 + 4x5 棋盘 + 茶水间 + 制度与羁绊 -->
+            <div class="flex-1 p-2.5 sm:p-3 overflow-auto flex flex-col gap-2.5">
+                <div id="ui-audit-banner" class="bg-[#f8f9fa] border border-gray-300 rounded-sm px-2.5 py-1.5 flex flex-wrap items-center justify-between gap-2 text-xs">
+                    <!-- JS 动态渲染 -->
+                </div>
+
+                <div class="bg-white border border-gray-300 shadow-sm rounded-sm overflow-x-auto">
+                    <table class="w-full border-collapse table-fixed min-w-[540px]">
+                        <thead>
+                            <tr class="bg-[#f3f2f1] text-[11px] text-gray-600 font-semibold border-b border-gray-300">
+                                <th class="w-8 py-1 border-r border-gray-300 bg-[#e6e6e6]"></th>
+                                <th class="py-1 border-r border-gray-300">A (靠窗区)</th>
+                                <th class="py-1 border-r border-gray-300">B (核心区)</th>
+                                <th class="py-1 border-r border-gray-300">C (通道区)</th>
+                                <th class="py-1 border-r border-gray-300">D (协作区)</th>
+                                <th class="py-1">E (角落区)</th>
+                            </tr>
+                        </thead>
+                        <tbody id="ui-board-body">
+                            <!-- JS 动态渲染 4x5 工位 -->
+                        </tbody>
+                    </table>
+                    <div class="bg-[#fafafa] border-t border-gray-200 px-2.5 py-1 flex flex-wrap items-center justify-between gap-2 text-[10px] text-gray-500">
+                        <div class="flex flex-wrap items-center gap-3">
+                            <span class="inline-flex items-center gap-1"><i class="inline-block w-2.5 h-2.5 border-2 border-[#16a34a] bg-[#f0fdf4]"></i>我增益对方</span>
+                            <span class="inline-flex items-center gap-1"><i class="inline-block w-2.5 h-2.5 border-2 border-[#2563eb] bg-[#eff6ff]"></i>对方增益我</span>
+                            <span class="inline-flex items-center gap-1"><i class="inline-block w-2.5 h-2.5 border border-dashed border-[#dc2626] bg-[#fef2f2]"></i>压力扣分互动</span>
+                            <span class="inline-flex items-center gap-1"><i class="inline-block w-2.5 h-2.5 border border-[#217346]/40 bg-[#217346]/15"></i>技能触发地形</span>
+                        </div>
+                        <span class="text-gray-400">支持鼠标拖拽换座 · 悬停实时预览产出差值</span>
+                    </div>
+                </div>
+
+                <!-- 4 格茶水间 / 待岗备选席 -->
+                <div class="bg-white border border-gray-300 rounded-sm p-2">
+                    <div class="flex items-center justify-between mb-1.5 text-xs">
+                        <div class="flex items-center gap-2">
+                            <span class="font-semibold text-gray-700">茶水间 / 待岗备选席（暂存草稿行）</span>
+                            <span id="ui-bench-count" class="text-[11px] text-gray-500 num-cell">0 / 4</span>
+                        </div>
+                        <span class="text-[10px] text-gray-400">不产出、不占编制，可拖入工位或留存凑 3 合 1 升星</span>
+                    </div>
+                    <div id="ui-bench-row" class="grid grid-cols-2 sm:grid-cols-4 gap-2">
+                        <!-- JS 动态渲染 4 个槽位 -->
+                    </div>
+                </div>
+
+                <!-- 红头文件与部门流派羁绊 -->
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-2.5 text-xs">
+                    <div class="bg-white border border-gray-300 rounded-sm p-2.5">
+                        <div class="flex items-center justify-between mb-1.5">
+                            <span class="font-semibold text-gray-700">生效中《公司红头文件》</span>
+                            <div class="flex items-center gap-2">
+                                <span id="ui-policy-count" class="text-[11px] text-gray-500">0 项</span>
+                                <button onclick="openPolicyModal()" class="text-[11px] text-[#217346] hover:underline font-medium">全部制度 (18)</button>
+                            </div>
+                        </div>
+                        <div id="ui-policies-list" class="flex flex-col gap-1 text-[11px] text-gray-500 max-h-36 overflow-y-auto">
+                            <span>暂无生效制度（通过季度 KPI 大考后颁布）</span>
+                        </div>
+                    </div>
+                    <div class="bg-white border border-gray-300 rounded-sm p-2.5">
+                        <div class="flex items-center justify-between mb-1.5">
+                            <div class="flex items-center gap-2">
+                                <span class="font-semibold text-gray-700">部门编制羁绊 (3/5/8)</span>
+                                <button onclick="openSynergyModal()" class="text-[11px] text-[#217346] hover:underline font-medium">详情</button>
+                            </div>
+                            <span id="ui-global-mult" class="text-[11px] font-bold text-[#185c37] num-cell">全局 ×1.00</span>
+                        </div>
+                        <div id="ui-faction-summary" class="flex flex-wrap gap-1.5 text-[11px]">
+                            <!-- JS 动态渲染 -->
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 右侧：HR 简历库面板 -->
+            <aside class="w-full lg:w-80 xl:w-96 bg-[#f8f9fa] border-t lg:border-t-0 lg:border-l border-gray-300 flex flex-col shrink-0">
+                <div class="px-3 py-2 border-b border-gray-300 bg-[#f3f2f1] flex items-center justify-between">
+                    <div>
+                        <div class="text-xs font-bold text-gray-800">HR 待招简历池</div>
+                        <div class="text-[10px] text-gray-500">工位+茶水间凑齐 3 名同款同星自动晋升</div>
+                    </div>
+                    <button id="btn-reroll" onclick="rerollShop()" class="excel-btn text-[11px] font-medium">
+                        刷新简历 (¥2)
+                    </button>
+                </div>
+
+                <div id="ui-shop-list" class="p-2.5 flex-1 overflow-y-auto space-y-2">
+                    <!-- JS 动态渲染 4 张简历 -->
+                </div>
+
+                <div class="border-t border-gray-300 bg-white p-2.5 text-xs shrink-0">
+                    <div class="text-[11px] font-semibold text-gray-700 mb-1 flex items-center justify-between">
+                        <span>工位详情与联动公式</span>
+                        <span class="text-[10px] text-gray-400">可拖拽或点击两格互换</span>
+                    </div>
+                    <div id="ui-inspector-content" class="text-[11px] text-gray-500 leading-relaxed">
+                        点击或拖动任意工位/茶水间员工查看详情、双向联动高亮与公式拆解。
+                    </div>
+                </div>
+            </aside>
+        </main>
+
+        <!-- 4B. Sheet2：KPI 考核口径与经营收益分析表 -->
+        <section id="sheet-2-view" class="hidden flex-1 overflow-auto p-3 sm:p-4 bg-[#f8f9fa]">
+            <div id="sheet-2-content" class="max-w-6xl mx-auto space-y-3 text-xs">
+                <!-- JS 动态渲染 -->
+            </div>
+        </section>
+
+        <!-- 4C. Sheet3：人力成本 ROI 台账与生涯图鉴收集 -->
+        <section id="sheet-3-view" class="hidden flex-1 overflow-auto p-3 sm:p-4 bg-[#f8f9fa]">
+            <div class="max-w-6xl mx-auto space-y-3 text-xs">
+                <div id="sheet-3-roi-wrap">
+                    <!-- JS 动态渲染 -->
+                </div>
+                <div class="bg-white border border-gray-300 rounded-sm p-3 space-y-2.5">
+                    <div class="flex flex-wrap items-center justify-between gap-2 border-b border-gray-200 pb-2">
+                        <div>
+                            <div class="font-bold text-gray-800">公司人才库与生涯图鉴点亮进度</div>
+                            <div id="sheet-3-career-summary" class="text-[11px] text-gray-500 mt-0.5">跨局永久记录：已招募与 3★ 满星成就</div>
+                        </div>
+                        <div class="flex flex-wrap items-center gap-1.5">
+                            <input id="sheet-3-search" type="text" oninput="renderSheet3Catalog()" placeholder="搜索员工姓名或技能..."
+                                class="border border-gray-300 rounded px-2 py-1 text-[11px] w-44 outline-none focus:border-[#217346]">
+                            <select id="sheet-3-faction" onchange="renderSheet3Catalog()"
+                                class="border border-gray-300 rounded px-2 py-1 text-[11px] bg-white outline-none focus:border-[#217346]">
+                                <option value="all">全部流派 (48)</option>
+                                <option value="juan">卷王系</option>
+                                <option value="fish">摸鱼系</option>
+                                <option value="ppt">PPT 系</option>
+                                <option value="ops">后勤系</option>
+                                <option value="ai">AI 系</option>
+                            </select>
+                        </div>
+                    </div>
+                    <div id="sheet-3-catalog-grid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2">
+                        <!-- JS 动态渲染 -->
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- 5. 底部 Excel Sheet 标签栏 -->
+        <footer class="bg-[#f3f2f1] border-t border-gray-300 px-2 py-1 flex items-center justify-between text-[11px] text-gray-600 select-none shrink-0 gap-2 overflow-x-auto">
+            <div class="flex items-center gap-1 shrink-0">
+                <button id="tab-sheet-1" onclick="switchSheet(1)" class="bg-white border border-b-0 border-gray-300 px-3 py-0.5 font-semibold text-[#217346] rounded-t-sm cursor-pointer">工位人效核算_Sheet1</button>
+                <button id="tab-sheet-2" onclick="switchSheet(2)" class="px-2.5 py-0.5 text-gray-500 hover:text-gray-800 hover:bg-gray-200/70 rounded-t-sm cursor-pointer transition">KPI考核口径_Sheet2</button>
+                <button id="tab-sheet-3" onclick="switchSheet(3)" class="px-2.5 py-0.5 text-gray-500 hover:text-gray-800 hover:bg-gray-200/70 rounded-t-sm cursor-pointer transition">人力成本台账_Sheet3</button>
+            </div>
+            <div class="text-[10px] text-gray-500 shrink-0 hidden md:block">
+                <kbd class="px-1 py-0.5 bg-white border border-gray-300 rounded text-[10px]">Esc</kbd> 或双击 <kbd class="px-1 py-0.5 bg-white border border-gray-300 rounded text-[10px]">Shift</kbd> 切换财务预算表 · <kbd class="px-1 py-0.5 bg-white border border-gray-300 rounded text-[10px]">Ctrl+Z</kbd> 撤销
+            </div>
+        </footer>
+    </div>
+
+    <!-- ==================== 通用弹窗 ==================== -->
+    <div id="modal-overlay" onclick="handleModalOverlayClick(event)" class="fixed inset-0 bg-black/40 z-50 hidden items-center justify-center p-3">
+        <div class="bg-white border border-gray-400 rounded-sm shadow-xl max-w-2xl w-full max-h-[86vh] flex flex-col overflow-hidden">
+            <div class="bg-[#217346] text-white px-3.5 py-2 flex items-center justify-between text-xs font-semibold shrink-0">
+                <span id="modal-title">系统通知</span>
+                <button id="modal-close-btn" onclick="closeModal()" class="text-white/80 hover:text-white px-1.5 text-sm">✕</button>
+            </div>
+            <div id="modal-body" class="p-4 overflow-y-auto text-xs space-y-3">
+                <!-- 动态内容 -->
+            </div>
+        </div>
+    </div>
+
+    <!-- ==================== 老板键伪装界面（纯静态年度预算表） ==================== -->
+    <div id="boss-mode-overlay" class="hidden min-h-screen bg-white flex-col">
+        <header class="bg-[#217346] text-white px-3 py-1.5 flex items-center justify-between text-xs">
+            <div class="flex items-center gap-2">
+                <span class="font-semibold">2026年度各部门费用预算与执行进度明细表_终版.xlsx</span>
+                <span class="text-[11px] bg-white/15 px-1.5 py-0.5 rounded">只读模式</span>
+            </div>
+            <button onclick="toggleBossMode()" class="bg-white/20 hover:bg-white/30 px-2 py-0.5 rounded text-[11px]">返回工作簿 (Esc)</button>
+        </header>
+        <div class="bg-[#f3f2f1] border-b border-gray-300 px-3 py-1.5 text-[11px] text-gray-600 flex gap-4">
+            <span>文件</span><span>开始</span><span>插入</span><span>页面布局</span><span>公式</span><span>数据</span><span>审阅</span><span>视图</span>
+        </div>
+        <div class="p-4 overflow-x-auto flex-1">
+            <table class="w-full border-collapse border border-gray-300 text-xs num-cell">
+                <thead>
+                    <tr class="bg-[#f3f2f1] text-gray-700">
+                        <th class="border border-gray-300 p-2 text-left">成本中心</th>
+                        <th class="border border-gray-300 p-2 text-right">Q1 预算 (万元)</th>
+                        <th class="border border-gray-300 p-2 text-right">Q2 预算 (万元)</th>
+                        <th class="border border-gray-300 p-2 text-right">Q3 预算 (万元)</th>
+                        <th class="border border-gray-300 p-2 text-right">Q4 预测 (万元)</th>
+                        <th class="border border-gray-300 p-2 text-right">年度执行率</th>
+                        <th class="border border-gray-300 p-2 text-left">备注说明</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <tr><td class="border border-gray-300 p-2">基础研发中心</td><td class="border border-gray-300 p-2 text-right">342.50</td><td class="border border-gray-300 p-2 text-right">358.10</td><td class="border border-gray-300 p-2 text-right">361.40</td><td class="border border-gray-300 p-2 text-right">390.00</td><td class="border border-gray-300 p-2 text-right text-[#185c37]">84.2%</td><td class="border border-gray-300 p-2">算力集群扩容按期推进</td></tr>
+                    <tr class="bg-gray-50"><td class="border border-gray-300 p-2">华东区交付团队</td><td class="border border-gray-300 p-2 text-right">198.00</td><td class="border border-gray-300 p-2 text-right">210.50</td><td class="border border-gray-300 p-2 text-right">205.80</td><td class="border border-gray-300 p-2 text-right">225.00</td><td class="border border-gray-300 p-2 text-right text-[#185c37]">88.7%</td><td class="border border-gray-300 p-2">Q4 大客户回款周期正常</td></tr>
+                    <tr><td class="border border-gray-300 p-2">市场与品牌公关</td><td class="border border-gray-300 p-2 text-right">124.00</td><td class="border border-gray-300 p-2 text-right">136.20</td><td class="border border-gray-300 p-2 text-right">142.00</td><td class="border border-gray-300 p-2 text-right">168.50</td><td class="border border-gray-300 p-2 text-right text-amber-700">91.4%</td><td class="border border-gray-300 p-2">双十一投放已通过财务复核</td></tr>
+                    <tr class="bg-gray-50"><td class="border border-gray-300 p-2">行政与后勤保障</td><td class="border border-gray-300 p-2 text-right">64.80</td><td class="border border-gray-300 p-2 text-right">66.10</td><td class="border border-gray-300 p-2 text-right">68.90</td><td class="border border-gray-300 p-2 text-right">71.20</td><td class="border border-gray-300 p-2 text-right text-[#185c37]">79.5%</td><td class="border border-gray-300 p-2">写字楼续租及物业费结清</td></tr>
+                    <tr><td class="border border-gray-300 p-2">人力资源与招聘</td><td class="border border-gray-300 p-2 text-right">52.00</td><td class="border border-gray-300 p-2 text-right">55.40</td><td class="border border-gray-300 p-2 text-right">51.00</td><td class="border border-gray-300 p-2 text-right">58.00</td><td class="border border-gray-300 p-2 text-right text-[#185c37]">81.0%</td><td class="border border-gray-300 p-2">秋招校招专项经费核销中</td></tr>
+                    <tr class="font-bold bg-[#f0fdf4]"><td class="border border-gray-300 p-2">合计 (Total)</td><td class="border border-gray-300 p-2 text-right">781.30</td><td class="border border-gray-300 p-2 text-right">826.30</td><td class="border border-gray-300 p-2 text-right">829.10</td><td class="border border-gray-300 p-2 text-right">912.70</td><td class="border border-gray-300 p-2 text-right text-[#185c37]">85.3%</td><td class="border border-gray-300 p-2">整体费用可控，符合预算红线</td></tr>
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+    <!-- ==================== 轻量级 Toast 提示 ==================== -->
+    <div id="toast-box" class="fixed bottom-10 left-1/2 -translate-x-1/2 z-50 pointer-events-none opacity-0 transition-opacity duration-200">
+        <div id="toast-text" class="bg-gray-900/90 text-white text-xs px-3.5 py-2 rounded shadow-lg"></div>
+    </div>
+
+    <!-- ==================== 运行异常兜底诊断条 ==================== -->
+    <div id="error-fallback-bar" class="hidden fixed top-0 left-0 right-0 z-[100] bg-red-700 text-white px-3 py-2 text-xs items-center justify-between gap-2 shadow-lg">
+        <span id="error-fallback-msg" class="truncate">运行出现异常</span>
+        <button onclick="hardResetStorageAndReload()" class="bg-white text-red-700 font-bold px-2.5 py-1 rounded shrink-0 cursor-pointer">清空异常存档并恢复</button>
+    </div>
+
+    <script>
+        /* =========================================================================
+         * 1. 基础常量、流派羁绊、季度审计与 48 名员工卡池
+         * ========================================================================= */
+        const ROWS = 4;
+        const COLS = 5;
+        const BENCH_SIZE = 4;
+        const COL_LETTERS = ['A', 'B', 'C', 'D', 'E'];
+        const SAVE_KEY = 'q4_excel_roguelike_v5_save';
+        const LEGACY_SAVE_KEY = 'q4_excel_roguelike_v4_save';
+        const CAREER_KEY = 'q4_excel_roguelike_career_v1';
+        const MAX_UNDO_STEPS = 10;
+
+        const FACTIONS = {
+            juan: { label: '卷王', cls: 'fac-juan' },
+            fish: { label: '摸鱼', cls: 'fac-fish' },
+            ppt:  { label: 'PPT',  cls: 'fac-ppt'  },
+            ops:  { label: '后勤', cls: 'fac-ops'  },
+            ai:   { label: 'AI',   cls: 'fac-ai'   }
+        };
+
+        const SYNERGY_DEFS = {
+            juan: {
+                name: '卷王军团',
+                tiers: [
+                    { need: 3, tag: 'Ⅰ', desc: '所有【卷王】系员工基础产出 +12' },
+                    { need: 5, tag: 'Ⅱ', desc: '【卷王】系基础 +12，且最终产出 ×1.30' },
+                    { need: 8, tag: 'Ⅲ', desc: '【卷王】系基础 +18，且最终产出 ×1.70' }
+                ]
+            },
+            fish: {
+                name: '摸鱼联盟',
+                tiers: [
+                    { need: 3, tag: 'Ⅰ', desc: '每月核算额外发放 +¥2 预算' },
+                    { need: 5, tag: 'Ⅱ', desc: '【摸鱼】系全员免疫压力扣分，且每月 +¥3 预算' },
+                    { need: 8, tag: 'Ⅲ', desc: '【摸鱼】系免疫压力、产出 ×1.55，且每月 +¥5 预算' }
+                ]
+            },
+            ppt: {
+                name: '汇报天团',
+                tiers: [
+                    { need: 3, tag: 'Ⅰ', desc: '所有【PPT】系员工最终产出 ×1.20' },
+                    { need: 5, tag: 'Ⅱ', desc: '所有【PPT】系员工最终产出 ×1.45' },
+                    { need: 8, tag: 'Ⅲ', desc: '【PPT】系 ×1.45，且全公司总产出额外 ×1.35' }
+                ]
+            },
+            ops: {
+                name: '后勤保障局',
+                tiers: [
+                    { need: 3, tag: 'Ⅰ', desc: '刷新 HR 简历费用 -¥1（最低 ¥1）' },
+                    { need: 5, tag: 'Ⅱ', desc: '刷新 -¥1，每月核算随机 2 名在岗员工永久基础 +8' },
+                    { need: 8, tag: 'Ⅲ', desc: '刷新 -¥1，【后勤】系 ×1.50，每月全员永久基础 +6' }
+                ]
+            },
+            ai: {
+                name: '硅基智算部',
+                tiers: [
+                    { need: 3, tag: 'Ⅰ', desc: '所有【AI】系员工基础产出 +18' },
+                    { need: 5, tag: 'Ⅱ', desc: '【AI】系基础 +18，且月度成长类技能成长翻倍 (×2)' },
+                    { need: 8, tag: 'Ⅲ', desc: '【AI】系产出 ×1.65，且月度成长类技能成长翻倍 (×2)' }
+                ]
+            }
+        };
+
+        const AUDIT_MODIFIERS = [
+            { id: 'audit_cost_cut',   name: '《降本增效审计》',   badge: '财务紧缩', desc: '本季度刷新简历费用 +¥1，但优化员工可回收 100% 招聘成本。' },
+            { id: 'audit_inspection', name: '《领导工位巡检》',   badge: '站位调整', desc: '本季度第 1 行产出 ×0.65，第 4 行（最底行）产出 ×1.55！' },
+            { id: 'audit_anti_slack', name: '《工位摸鱼暗访》',   badge: '考勤稽查', desc: '本季度【摸鱼】系若上下左右无同事则产出 ×0.65，若有同事则 ×1.20。' },
+            { id: 'audit_compliance', name: '《高压合规审计》',   badge: '压力翻倍', desc: '本季度所有卷王/抢功劳等压力扣分翻倍（被 PPT 大师反杀时收益也会翻倍！）。' },
+            { id: 'audit_flat',       name: '《扁平化职级改革》', badge: '职级重塑', desc: '本季度所有 1★ 员工产出 ×1.35，2★ 及以上员工产出 ×0.85。' },
+            { id: 'audit_power_limit',name: '《办公区算力限电》', badge: '能耗管控', desc: '本季度【AI】系员工产出 ×0.75，【后勤】与【PPT】系产出 ×1.25。' },
+            { id: 'audit_lean',       name: '《精兵简政督查》',   badge: '编制审查', desc: '本季度在岗人数 ≤ 12 人时全公司产出 ×1.30；超过 12 人时全公司 ×0.85。' },
+            { id: 'audit_sprint',     name: '《现金流紧缩冲刺》', badge: '业绩导向', desc: '本季度每月基础预算发放 -¥2，但全公司最终产出 ×1.25！' }
+        ];
+
+        const EMPLOYEE_POOL = [
+            // 卷王系 (9)
+            { id: 'intern',          name: '卷王实习生',   faction: 'juan', rarity: 1, cost: 3,  base: 28, short: '高基数，扣邻格非卷王-15', desc: '基础产出极高，但会给【上下左右】所有非【卷王】员工施加 -15 压力扣分。' },
+            { id: 'weekend_warrior', name: '周末加班侠',   faction: 'juan', rarity: 1, cost: 3,  base: 22, short: '坐第4行×2.2，同行卷王+12', desc: '坐在【第 4 行（最底行）】时自身产出 ×2.2，并使同行所有其他【卷王】系员工基础 +12。' },
+            { id: 'lead_juan',       name: '奋斗逼主管',   faction: 'juan', rarity: 2, cost: 5,  base: 22, short: '整行×1.35，扣邻格-10', desc: '使所在【整行】其他员工产出 ×1.35，但给【上下左右】员工施加 -10 压力扣分。' },
+            { id: 'overtime_king',   name: '通宵肝帝',     faction: 'juan', rarity: 2, cost: 5,  base: 26, short: '坐E列×2.5，扣左格-15', desc: '坐在【最右侧 E 列（角落位）】时自身产出 ×2.5，但会使【正左侧】员工承受 -15 压力扣分。' },
+            { id: 'pua_master',      name: 'PUA 部门经理', faction: 'juan', rarity: 2, cost: 5,  base: 20, short: '扣邻格-12，每承压1人×1.45', desc: '给【上下左右】员工施加 -12 压力扣分；【上下左右】每有 1 名真实承压员工，自身产出 ×1.45！' },
+            { id: 'kpi_police',      name: 'KPI 督察员',   faction: 'juan', rarity: 2, cost: 5,  base: 24, short: '同列每名卷王令自身×1.35', desc: '所在【整列】每存在 1 名【卷王】系员工（含自身），自身产出 ×1.35（叠乘）！' },
+            { id: 'wolf_sales',      name: '狼性销冠',     faction: 'juan', rarity: 3, cost: 7,  base: 32, short: '每有1名被扣分员工×1.4', desc: '全场每有 1 名正在承受真实压力扣分的员工，自身产出 ×1.4（叠乘）！' },
+            { id: 'code_monkey',     name: '爆肝架构师',   faction: 'juan', rarity: 3, cost: 7,  base: 30, short: '每月永久+10，扣下格-20', desc: '每次月度核算后自身永久基础 +10（2★+20，3★+40），但会给【正下方】员工施加 -20 压力扣分。' },
+            { id: 'ceo_shadow',      name: '铁血 COO',     faction: 'juan', rarity: 4, cost: 10, base: 42, short: '每名卷王全公司+10%，全员承压', desc: '场上每有 1 名【卷王】系员工，全公司最终产出 +10%；但全场所有非【卷王】员工承受 -8 压力扣分！' },
+
+            // 摸鱼系 (10)
+            { id: 'slack_king',    name: '带薪摸鱼王',   faction: 'fish', rarity: 1, cost: 3,  base: 20, short: '周围无卷王时 ×2.8', desc: '若【上下左右】没有任何【卷王】系员工，心情极佳，自身产出 ×2.8！' },
+            { id: 'window_gazer',  name: '靠窗发呆员',   faction: 'fish', rarity: 1, cost: 3,  base: 22, short: '坐A列(靠窗区)时 ×2.3', desc: '坐在【A 列（最左侧靠窗区）】看云发呆，自身产出直接 ×2.3！' },
+            { id: 'milk_tea',      name: '拼单奶茶王',   faction: 'fish', rarity: 1, cost: 3,  base: 16, short: '左右各×1.25，双摸鱼自×2', desc: '使【正左侧】和【正右侧】员工产出 ×1.25；若左右两侧均为【摸鱼】系，自身产出额外 ×2.0！' },
+            { id: 'old_fox',       name: '职场老油条',   faction: 'fish', rarity: 2, cost: 4,  base: 18, short: '周围8格每空1格×1.25', desc: '喜欢清静：【周围 8 格】每有 1 个空工位，自身产出 ×1.25（叠乘）。' },
+            { id: 'gossip',        name: '茶水间八卦王', faction: 'fish', rarity: 2, cost: 4,  base: 15, short: '正右侧员工 ×1.4', desc: '疯狂分享小道消息：使【正右侧】员工产出 ×1.4。' },
+            { id: 'corner_hermit', name: '角落隐士',     faction: 'fish', rarity: 2, cost: 4,  base: 24, short: '坐四角(A1/E1/A4/E4) ×3.0', desc: '社恐天花板：坐在棋盘【四个角落】任意一格时，自身产出直接 ×3.0！' },
+            { id: 'toilet_god',    name: '带薪蹲坑侠',   faction: 'fish', rarity: 3, cost: 6,  base: 26, short: '每存¥2预算产出+15%', desc: '手头可用招聘预算每满 ¥2，自身产出 +15%（最高叠至 ×3.5，理财摸鱼核心）！' },
+            { id: 'sick_leave',    name: '病假条专家',   faction: 'fish', rarity: 3, cost: 6,  base: 20, short: '总人数≤10时×3.2，月+¥2', desc: '小而美摸鱼流：若全场在岗员工 ≤ 10 人，自身产出 ×3.2；且每月核算额外 +¥2 预算。' },
+            { id: 'nepo_baby',     name: '关系户空降兵', faction: 'fish', rarity: 3, cost: 7,  base: 18, short: '免疫扣分，复制全场最高基数', desc: '背景深厚：完全免疫压力扣分，并直接将全场【最高单体基础产出】额外叠加到自己身上！' },
+            { id: 'hidden_boss',   name: '隐形股东',     faction: 'fish', rarity: 4, cost: 10, base: 30, short: '全公司产出 ×1.35', desc: '深藏功与名：只要在场，全公司所有员工（含自身）最终产出 ×1.35（可叠加）！' },
+
+            // PPT 向上管理系 (10)
+            { id: 'up_manager',    name: '向上管理专家', faction: 'ppt', rarity: 1, cost: 4, base: 22, short: '坐第1行时 ×2.3', desc: '离老板最近：坐在【第 1 行】时，自身产出直接 ×2.3！' },
+            { id: 'buzzword_bot',  name: '黑话生成器',   faction: 'ppt', rarity: 1, cost: 3, base: 16, short: '邻格每多1流派基础+18', desc: '赋能抓手闭环：【上下左右】每存在 1 种不同流派的员工，自身基础产出 +18（随星级提升）。' },
+            { id: 'ppt_master',    name: 'PPT 包装大师', faction: 'ppt', rarity: 2, cost: 5, base: 16, short: '邻格扣分翻倍转正！', desc: '化腐朽为神奇：【上下左右】员工免疫压力扣分，并将原本的扣分【翻倍转为正向产出】！' },
+            { id: 'okr_maniac',    name: 'OKR 传教士',   faction: 'ppt', rarity: 2, cost: 5, base: 18, short: '邻格PPT系 ×1.5', desc: '疯狂对齐颗粒度：使【上下左右】所有【PPT】系员工产出 ×1.5。' },
+            { id: 'meeting_host',  name: '拉会狂魔',     faction: 'ppt', rarity: 2, cost: 5, base: 18, short: '同行人越多越强+全行×1.12', desc: '所在【整行】每有 1 名其他员工，自身基础 +15，且使同行所有其他员工产出 ×1.12。' },
+            { id: 'weekly_report', name: '周报雕花师',   faction: 'ppt', rarity: 2, cost: 4, base: 18, short: '月产出≥60时永久基础+14', desc: '只要会写就能升职：每次月度核算若本格产出 ≥ 60，自身永久基础产出 +14（2★+28，3★+56）！' },
+            { id: 'pie_director',  name: '画饼总监',     faction: 'ppt', rarity: 3, cost: 7, base: 24, short: '坐第1行，同列下方×1.65', desc: '坐在【第 1 行】时，使【同一列下方】所有员工产出 ×1.65！' },
+            { id: 'credit_thief',  name: '抢功劳大师',   faction: 'ppt', rarity: 3, cost: 6, base: 20, short: '吸左右60%基数，扣左右-12', desc: '将【正左侧】和【正右侧】员工各 60% 的基础产出据为己有，并给他们各施加 -12 压力扣分！' },
+            { id: 'alignment_vp',  name: '对齐颗粒度 VP',faction: 'ppt', rarity: 3, cost: 7, base: 26, short: '同列其他PPT系 ×1.55', desc: '垂直拉通战略：使所在【整列】所有其他【PPT】系员工产出 ×1.55！' },
+            { id: 'board_advisor', name: '战略务虚顾问', faction: 'ppt', rarity: 4, cost: 9, base: 34, short: '每条红头文件令全公司+12%', desc: '每拥有 1 项生效中的《公司红头文件》，全公司所有员工最终产出 +12%（可叠加）！' },
+
+            // 后勤经济系 (10)
+            { id: 'coffee',          name: '全自动咖啡机', faction: 'ops', rarity: 1, cost: 3, base: 10, short: '上下左右基础 +24', desc: '续命神器：使【上下左右】所有员工基础产出 +24（随星级大幅提升）。' },
+            { id: 'snack_cart',      name: '零食补给车',   faction: 'ops', rarity: 1, cost: 3, base: 12, short: '斜对角4格基础 +22', desc: '精准投喂：使【斜对角 4 格】所有员工基础产出 +22（随星级大幅提升）。' },
+            { id: 'hr_hunter',       name: '金牌猎头',     faction: 'ops', rarity: 2, cost: 5, base: 14, short: '每月额外 +¥2 预算', desc: '每月核算时额外带来 +¥2 招聘预算（2★+¥3，3★+¥5），并随季度提高自身基数。' },
+            { id: 'admin_auntie',    name: '行政大姐',     faction: 'ops', rarity: 2, cost: 5, base: 16, short: '邻格免疫扣分且×1.2', desc: '投喂下午茶：使【上下左右】员工完全免疫卷王压力扣分，且产出 ×1.2。' },
+            { id: 'it_support',      name: '网管老哥',     faction: 'ops', rarity: 2, cost: 4, base: 16, short: '邻格AI/后勤+20且×1.25', desc: '重启解决99%问题：使【上下左右】所有【AI】系和【后勤】系员工基础 +20 且产出 ×1.25。' },
+            { id: 'reimburse_pro',   name: '报销审批员',   faction: 'ops', rarity: 2, cost: 5, base: 16, short: '月+¥2，场上≥3后勤自×2.4', desc: '每月核算额外 +¥2 预算；若场上【后勤】系员工 ≥ 3 名，自身产出 ×2.4！' },
+            { id: 'finance_god',     name: '财务大管家',   faction: 'ops', rarity: 3, cost: 6, base: 18, short: '每月+¥3，存款≥¥10×2.2', desc: '每月核算额外 +¥3 预算；若当前预算 ≥ ¥10，自身产出 ×2.2。' },
+            { id: 'fengshui_master', name: '工位风水师',   faction: 'ops', rarity: 3, cost: 6, base: 22, short: '坐中间6格，周围8格×1.22', desc: '坐在【中间核心 6 格 (B2~D3)】镇宅时，使【周围 8 格】所有员工产出 ×1.22！' },
+            { id: 'union_chair',     name: '工会福利主席', faction: 'ops', rarity: 3, cost: 7, base: 24, short: '全场1★员工×1.35，月+¥2', desc: '关爱基层：使全场所有【1★】员工产出 ×1.35（可叠加），且每月核算额外 +¥2 预算。' },
+            { id: 'ops_director',    name: '后勤大总管',   faction: 'ops', rarity: 4, cost: 9, base: 28, short: '每名后勤令全公司+12%', desc: '场上每存在 1 名【后勤】系员工（含自身），全公司所有员工最终产出 +12%！' },
+
+            // AI 滚雪球系 (9)
+            { id: 'rpa_bot',      name: 'RPA 自动化脚本', faction: 'ai', rarity: 1, cost: 3,  base: 14, short: '每月永久基础 +8', desc: '越跑越顺：每次月度核算后，自身基础产出永久 +8（2★+16，3★+32）。' },
+            { id: 'prompt_eng',   name: '提示词调教师',   faction: 'ai', rarity: 1, cost: 4,  base: 18, short: '邻格AI/PPT系 ×1.35', desc: '使【上下左右】所有【AI】系或【PPT】系员工产出 ×1.35。' },
+            { id: 'crawler_bot',  name: '数据爬虫脚本',   faction: 'ai', rarity: 1, cost: 3,  base: 15, short: '每空1工位+5，月+¥1', desc: '场上每存在 1 个空工位，自身基础产出 +5（随星级提升）；且每月核算额外 +¥1 预算。' },
+            { id: 'algo_eng',     name: '算法调参侠',     faction: 'ai', rarity: 2, cost: 5,  base: 20, short: '邻格每名AI系 ×1.45', desc: '【上下左右】每存在 1 名【AI】系员工，自身产出 ×1.45（叠乘）。' },
+            { id: 'gpu_cluster',  name: '算力集群机柜',   faction: 'ai', rarity: 2, cost: 5,  base: 14, short: '邻格×1.35（AI系×1.55）', desc: '显卡拉满：使【上下左右】所有员工产出 ×1.35，若邻居为【AI】系则强化为 ×1.55！' },
+            { id: 'digital_twin', name: '数字人分身',     faction: 'ai', rarity: 3, cost: 7,  base: 22, short: '复制上格基数，上格×1.45', desc: '额外获得【正上方】员工 100% 的基础产出，并使【正上方】员工产出 ×1.45！' },
+            { id: 'agent_swarm',  name: '多智能体蜂群',   faction: 'ai', rarity: 3, cost: 7,  base: 24, short: '全场每名AI系令自身×1.28', desc: '分布式协作：全场每存在 1 名【AI】系员工（含自身），自身产出 ×1.28（叠乘）！' },
+            { id: 'ai_node',      name: 'AI 大模型节点',  faction: 'ai', rarity: 4, cost: 10, base: 48, short: '周围8格每多1流派×1.45', desc: '【周围 8 格】每存在 1 种不同流派，自身产出 ×1.45（最高 5 种 ×6.4 倍）！' },
+            { id: 'agi_core',     name: 'AGI 奇点核心',   faction: 'ai', rarity: 4, cost: 11, base: 40, short: '月+25，周围8格全×1.35', desc: '终极形态：每次月度核算后永久基础 +25（2★+50，3★+100），且使【周围 8 格】所有员工产出 ×1.35！' }
+        ];
+
+        const POLICIES_POOL = [
+            { id: 'p_996',          name: '《996 福报协议》',     desc: '所有【卷王】系员工最终产出 ×1.45。' },
+            { id: 'p_toilet',       name: '《带薪如厕补贴》',     desc: '所有【摸鱼】系员工基础产出 +25，且每月额外 +¥2 预算。' },
+            { id: 'p_ppt_culture',  name: '《向上管理文化》',     desc: '第 1 行所有工位员工最终产出 ×1.50。' },
+            { id: 'p_full_office',  name: '《工位饱和度考核》',   desc: '场上每占满 1 个工位，全公司总产出 +5%。' },
+            { id: 'p_diversity',    name: '《跨部门生态闭环》',   desc: '若场上同时存在 5 种流派，全公司总产出直接 ×1.60！' },
+            { id: 'p_free_reroll',  name: '《内推免佣政策》',     desc: '每次刷新 HR 简历池基础费用降为 ¥1，且每月预算发放 +¥3。' },
+            { id: 'p_star_power',   name: '《职级倒挂激励》',     desc: '所有 2★ 及以上员工产出额外 ×1.50！' },
+            { id: 'p_ai_first',     name: '《All in AI 战略》',   desc: '【AI】系与【后勤】系员工最终产出 ×1.50。' },
+            { id: 'p_window_light', name: '《靠窗采光补贴》',     desc: '坐在 A 列（靠窗区）的所有员工最终产出 ×1.45。' },
+            { id: 'p_corner_shield',name: '《角落社恐保护法》',   desc: '坐在棋盘四个角落（A1/E1/A4/E4）的员工产出 ×1.60。' },
+            { id: 'p_diag_comm',    name: '《斜角视线沟通法》',   desc: '每名员工【斜对角 4 格】每有 1 位同事，自身基础产出 +8。' },
+            { id: 'p_lean_bonus',   name: '《精兵简政津贴》',     desc: '若在岗编制 ≤ 12 人，全公司总产出直接 ×1.40！' },
+            { id: 'p_interest',     name: '《财务理财利息》',     desc: '每月核算时，当前结余预算每满 ¥5 额外分红 +¥1（上限 +¥8）。' },
+            { id: 'p_bench_buff',   name: '《茶水间轮休制度》',   desc: '茶水间（待岗区）每有 1 名员工，全公司总产出 +7%！' },
+            { id: 'p_pressure_pay', name: '《高压抗压津贴》',     desc: '场上每有 1 名正在承受真实压力扣分的员工，全公司总产出 +8%。' },
+            { id: 'p_row4_hustle',  name: '《后排默默发力奖》',   desc: '坐在第 4 行（最底行）的所有员工最终产出 ×1.45。' },
+            { id: 'p_mid_core',     name: '《核心战区津贴》',     desc: '坐在中间核心 6 格（B2~D3）的员工基础产出 +30。' },
+            { id: 'p_hire_rebate',  name: '《猎头返佣协议》',     desc: '每次在 HR 简历池录用新员工后，立即返还 ¥1 招聘预算。' }
+        ];
+
+        const EVENTS_POOL = [
+            {
+                id: 'ev_metaverse',
+                title: '【紧急审批】老板突发奇想：全员升级“元宇宙工位”',
+                desc: '老板刚听完一场成功学讲座，要求全员采购 VR 眼镜开晨会，你需要立刻批示预算。',
+                choices: [
+                    {
+                        label: '顺从拍马屁（消耗 ¥4）',
+                        effectText: '本季度立刻 +15% 目标值的 KPI，且随机 1 名在岗员工永久基础 +20',
+                        cost: 4,
+                        apply: () => {
+                            const addKpi = Math.round(getQuarterTarget(state.quarter) * 0.15);
+                            state.kpiCurrent += addKpi;
+                            const units = getAllBoardUnits();
+                            if (units.length > 0) {
+                                const pick = units[Math.floor(Math.random() * units.length)];
+                                pick.u.growth += 20;
+                                return `老板龙颜大悦！KPI +${addKpi}，【${getTemplate(pick.u.id).name}】获赞永久基础 +20`;
+                            }
+                            return `老板龙颜大悦！KPI +${addKpi}`;
+                        }
+                    },
+                    {
+                        label: '画饼称“正在做前期调研”',
+                        effectText: '零成本糊弄过去，顺手把省下的经费充公（预算 +¥4）',
+                        cost: 0,
+                        apply: () => { state.budget += 4; return '成功用 30 页 PPT 拖延了需求，预算 +¥4'; }
+                    }
+                ]
+            },
+            {
+                id: 'ev_ac_broken',
+                title: '【行政预警】写字楼中央空调罢工，室温飙升 35℃',
+                desc: '工位区热得像桑拿房，员工纷纷准备请假回家办公，你决定如何处理？',
+                choices: [
+                    {
+                        label: '自掏部门经费请喝冰美式（消耗 ¥3）',
+                        effectText: '全员感动，当前所有在岗员工永久基础产出 +8',
+                        cost: 3,
+                        apply: () => {
+                            const units = getAllBoardUnits();
+                            units.forEach(({ u }) => { u.growth += 8; });
+                            return `全员喝上冰美式！${units.length} 名员工永久基础产出 +8`;
+                        }
+                    },
+                    {
+                        label: '发邮件号召“心静自然凉”',
+                        effectText: '省下一大笔电费补贴（预算 +¥6），但本季度已累计 KPI 扣除 8%',
+                        cost: 0,
+                        apply: () => {
+                            const loss = Math.round(state.kpiCurrent * 0.08);
+                            state.kpiCurrent = Math.max(0, state.kpiCurrent - loss);
+                            state.budget += 6;
+                            return `省下电费预算 +¥6，大家热晕导致 KPI -${loss}`;
+                        }
+                    }
+                ]
+            },
+            {
+                id: 'ev_headhunter_raid',
+                title: '【人才博弈】隔壁部门突然裁员，大批简历流向市场',
+                desc: 'HR 悄悄发来一份内部名单，里面藏着几位平时根本挖不动的高级人才。',
+                choices: [
+                    {
+                        label: '趁火打劫直接空降稀有人才（消耗 ¥5）',
+                        effectText: '随机空降 1 名紫卡或橙卡员工到空工位（若满格则折现 ¥8）',
+                        cost: 5,
+                        apply: () => {
+                            const rarePool = EMPLOYEE_POOL.filter(e => e.rarity >= 3);
+                            const pick = rarePool[Math.floor(Math.random() * rarePool.length)];
+                            const empty = findFirstEmptySeat();
+                            if (empty) {
+                                state.grid[empty.r][empty.c] = makeUnit(pick.id, 1);
+                                const merged = checkAutoMerge();
+                                return merged || `成功捡漏稀有人才【${pick.name}】入职 ${COL_LETTERS[empty.c]}${empty.r + 1}！`;
+                            }
+                            state.budget += 8;
+                            return '工位已满，改为收取内推返佣 +¥8！';
+                        }
+                    },
+                    {
+                        label: '发内部信稳军心',
+                        effectText: '所有在岗员工永久基础产出 +5，且免费刷新简历池（保留锁定项）',
+                        cost: 0,
+                        apply: () => {
+                            getAllBoardUnits().forEach(({ u }) => { u.growth += 5; });
+                            rollShopCandidates(true);
+                            return '军心稳固！全员基础 +5，简历池已免费刷新';
+                        }
+                    }
+                ]
+            },
+            {
+                id: 'ev_teambuilding',
+                title: '【周末团建】HR 提议周六去郊区进行“荒野求生拉练”',
+                desc: '群里一片死寂，没人敢第一个回复，大家都在等你表态。',
+                choices: [
+                    {
+                        label: '咬牙拨款搞豪华团建（消耗 ¥4）',
+                        effectText: '随机 1 名在岗的 1★ 员工直接顿悟晋升为 2★！（若无 1★ 则全员基础 +12）',
+                        cost: 4,
+                        apply: () => {
+                            const oneStars = getAllBoardUnits().filter(x => x.u.star === 1);
+                            if (oneStars.length > 0) {
+                                const pick = oneStars[Math.floor(Math.random() * oneStars.length)];
+                                pick.u.star = 2;
+                                const merged = checkAutoMerge();
+                                return merged || `团建效果惊人！【${getTemplate(pick.u.id).name}】直接晋升 2★！`;
+                            }
+                            getAllBoardUnits().forEach(({ u }) => { u.growth += 12; });
+                            return '全员高星无需晋升，改为全员永久基础 +12！';
+                        }
+                    },
+                    {
+                        label: '以“业务繁忙”为由直接取消',
+                        effectText: '全员暗中欢呼，退回团建费 +¥4 预算',
+                        cost: 0,
+                        apply: () => { state.budget += 4; return '你成了全公司最受爱戴的领导，团建费退回 +¥4'; }
+                    }
+                ]
+            },
+            {
+                id: 'ev_network_down',
+                title: '【IT 故障】公司内网与钉钉同时瘫痪 3 小时',
+                desc: '全公司断网，但项目节点就在眼前，工位区瞬间分成两派。',
+                choices: [
+                    {
+                        label: '趁机放纵大家带薪摸鱼',
+                        effectText: '场上每有 1 名【摸鱼】或【后勤】员工获得 ¥2 预算（保底 ¥4）',
+                        cost: 0,
+                        apply: () => {
+                            const cnt = getAllBoardUnits().filter(x => {
+                                const f = getTemplate(x.u.id).faction;
+                                return f === 'fish' || f === 'ops';
+                            }).length;
+                            const gain = Math.max(4, cnt * 2);
+                            state.budget += gain;
+                            return `全员开心摸鱼 3 小时，意外攒下预算 +¥${gain}`;
+                        }
+                    },
+                    {
+                        label: '开手机热点硬刚需求（消耗 ¥2）',
+                        effectText: '立刻获得本季度目标值 18% 的 KPI 冲刺进度',
+                        cost: 2,
+                        apply: () => {
+                            const addKpi = Math.round(getQuarterTarget(state.quarter) * 0.18);
+                            state.kpiCurrent += addKpi;
+                            return `全员开热点爆肝，KPI 飙升 +${addKpi}！`;
+                        }
+                    }
+                ]
+            },
+            {
+                id: 'ev_investor_visit',
+                title: '【大人物视察】神秘天使投资人突访办公区',
+                desc: '投资人正站在门口张望，对你们部门的 AI 落地和 PPT 包装很感兴趣。',
+                choices: [
+                    {
+                        label: '重金聘请外部顾问陪聊（消耗 ¥7）',
+                        effectText: '立刻随机颁布 1 条尚未拥有的永久【公司红头文件】！（已集齐则 +¥12）',
+                        cost: 7,
+                        apply: () => {
+                            const avail = POLICIES_POOL.filter(p => !state.policies.includes(p.id));
+                            if (avail.length > 0) {
+                                const pick = avail[Math.floor(Math.random() * avail.length)];
+                                state.policies.push(pick.id);
+                                return `投资人拍板特批！永久生效新制度：${pick.name}`;
+                            }
+                            state.budget += 12;
+                            return '制度已集齐，投资人直接打赏 +¥12 预算！';
+                        }
+                    },
+                    {
+                        label: '现场演示 AI 概念 PPT 路演',
+                        effectText: '场上每有 1 名【AI】或【PPT】员工获得 ¥3 预算（保底 ¥4）',
+                        cost: 0,
+                        apply: () => {
+                            const cnt = getAllBoardUnits().filter(x => {
+                                const f = getTemplate(x.u.id).faction;
+                                return f === 'ai' || f === 'ppt';
+                            }).length;
+                            const gain = Math.max(4, cnt * 3);
+                            state.budget += gain;
+                            return `PPT 路演大获成功，拿下融资预算 +¥${gain}！`;
+                        }
+                    }
+                ]
+            },
+            {
+                id: 'ev_annual_leave',
+                title: '【考勤审批】全员扎堆提交“带薪年假”申请',
+                desc: '连着 5 封年假审批弹窗同时弹了出来，理由清一色写着“世界那么大，我想去看看”。',
+                choices: [
+                    {
+                        label: '痛快批准轮休（消耗 ¥2）',
+                        effectText: '员工归来满血复活！所有【摸鱼】与【后勤】系员工永久基础 +14',
+                        cost: 2,
+                        apply: () => {
+                            let cnt = 0;
+                            getAllBoardUnits().forEach(({ u }) => {
+                                const f = getTemplate(u.id).faction;
+                                if (f === 'fish' || f === 'ops') { u.growth += 14; cnt++; }
+                            });
+                            if (cnt === 0) { state.budget += 4; return '部门没有摸鱼/后勤员工，退回差旅补贴 +¥4！'; }
+                            return `批准休假大获好评！${cnt} 名摸鱼/后勤员工永久基础 +14`;
+                        }
+                    },
+                    {
+                        label: '驳回申请并承诺三倍加班费',
+                        effectText: '立刻获得本季度目标值 14% 的 KPI，并顺手节余 +¥3 预算',
+                        cost: 0,
+                        apply: () => {
+                            const addKpi = Math.round(getQuarterTarget(state.quarter) * 0.14);
+                            state.kpiCurrent += addKpi;
+                            state.budget += 3;
+                            return `驳回年假硬推项目！KPI +${addKpi}，顺手节余 ¥3`;
+                        }
+                    }
+                ]
+            },
+            {
+                id: 'ev_year_end_pie',
+                title: '【全员大会】季度复盘会上，员工追问年终奖系数',
+                desc: '会议室鸦雀无声，二十双眼睛齐刷刷盯着你，等待你对奖金池表态。',
+                choices: [
+                    {
+                        label: '现场画出 16 薪+期权超级大饼',
+                        effectText: '所有【PPT】与【卷王】系员工永久基础 +12，但预算不变',
+                        cost: 0,
+                        apply: () => {
+                            let cnt = 0;
+                            getAllBoardUnits().forEach(({ u }) => {
+                                const f = getTemplate(u.id).faction;
+                                if (f === 'ppt' || f === 'juan') { u.growth += 12; cnt++; }
+                            });
+                            return cnt > 0 ? `大饼香飘十里！${cnt} 名 PPT/卷王员工打了鸡血，永久基础 +12` : '没人吃这一套，但成功撑过了复盘会！';
+                        }
+                    },
+                    {
+                        label: '坦诚发一笔即时现金红包（消耗 ¥5）',
+                        effectText: '凝聚力拉满！全场所有在岗员工永久基础 +10，且立刻 +10% 目标 KPI',
+                        cost: 5,
+                        apply: () => {
+                            getAllBoardUnits().forEach(({ u }) => { u.growth += 10; });
+                            const addKpi = Math.round(getQuarterTarget(state.quarter) * 0.10);
+                            state.kpiCurrent += addKpi;
+                            return `现金红包最实在！全员基础 +10，KPI +${addKpi}`;
+                        }
+                    }
+                ]
+            },
+            {
+                id: 'ev_poaching',
+                title: '【高薪挖角】竞品 HR 偷偷在楼下咖啡厅约谈你的核心骨干',
+                desc: '听说对方开出了 40% 涨幅的 Offer，你的某位核心员工已经开始收拾工位绿植。',
+                choices: [
+                    {
+                        label: '立刻启动留人特批方案（消耗 ¥4）',
+                        effectText: '随机 1 名在岗高星/核心员工死心塌地，永久基础 +35！',
+                        cost: 4,
+                        apply: () => {
+                            const units = getAllBoardUnits().sort((a, b) => b.u.star - a.u.star);
+                            if (units.length > 0) {
+                                units[0].u.growth += 35;
+                                return `成功挽留核心【${getTemplate(units[0].u.id).name}】，永久基础暴涨 +35！`;
+                            }
+                            return '工位空无一人，竞品扑了个空！';
+                        }
+                    },
+                    {
+                        label: '反手举报竞品违反竞业协议',
+                        effectText: '成功索赔违约金 +¥7 预算，且免费刷新一次简历池',
+                        cost: 0,
+                        apply: () => {
+                            state.budget += 7;
+                            rollShopCandidates(true);
+                            return '法务发力！拿到竞业赔偿金 +¥7，简历池已同步更新';
+                        }
+                    }
+                ]
+            },
+            {
+                id: 'ev_outsource',
+                title: '【临时支援】总部派来一批外包技术顾问可低价借调',
+                desc: '只要签字走一下成本中心划转，就能直接塞一位即战力进团队。',
+                choices: [
+                    {
+                        label: '签字借调外包高手（消耗 ¥4）',
+                        effectText: '随机空降 1 名 2★ 蓝卡/白卡员工到空工位或茶水间（全满则返 ¥8）',
+                        cost: 4,
+                        apply: () => {
+                            const pool = EMPLOYEE_POOL.filter(e => e.rarity <= 2);
+                            const pick = pool[Math.floor(Math.random() * pool.length)];
+                            const seat = findFirstEmptySeat();
+                            const benchIdx = findFirstEmptyBench();
+                            if (seat) {
+                                state.grid[seat.r][seat.c] = makeUnit(pick.id, 2, 0);
+                                const merged = checkAutoMerge();
+                                return merged || `外包高手【${pick.name} ★★】已空降至 ${COL_LETTERS[seat.c]}${seat.r + 1}！`;
+                            } else if (benchIdx !== -1) {
+                                state.bench[benchIdx] = makeUnit(pick.id, 2, 0);
+                                const merged = checkAutoMerge();
+                                return merged || `工位已满，【${pick.name} ★★】已暂入茶水间 茶${benchIdx + 1}！`;
+                            }
+                            state.budget += 8;
+                            return '工位与茶水间全满，折算外包结余预算 +¥8！';
+                        }
+                    },
+                    {
+                        label: '婉拒外包，把经费留给自己人',
+                        effectText: '部门自留预算 +¥4',
+                        cost: 0,
+                        apply: () => { state.budget += 4; return '拒绝水货外包，自留经费 +¥4！'; }
+                    }
+                ]
+            },
+            {
+                id: 'ev_fengshui_plant',
+                title: '【行政玄学】老板花大价钱请风水师重排办公区发财树',
+                desc: '行政搬来十盆巨大发财树堵在走廊里，问你要不要顺便升级工位布局。',
+                choices: [
+                    {
+                        label: '赞助工位开光仪式（消耗 ¥3）',
+                        effectText: '中间核心 6 格（B2~D3）上的所有员工永久基础 +18！',
+                        cost: 3,
+                        apply: () => {
+                            let cnt = 0;
+                            for (let r = 1; r <= 2; r++) {
+                                for (let c = 1; c <= 3; c++) {
+                                    if (state.grid[r][c]) { state.grid[r][c].growth += 18; cnt++; }
+                                }
+                            }
+                            return cnt > 0 ? `风水大阵启动！中间核心区 ${cnt} 名员工永久基础 +18` : '中间核心区暂无员工，发财树白摆了！';
+                        }
+                    },
+                    {
+                        label: '趁乱把多余发财树转卖闲鱼',
+                        effectText: '悄悄创收小金库 +¥5 预算',
+                        cost: 0,
+                        apply: () => { state.budget += 5; return '闲鱼秒出 5 盆发财树，小金库入账 +¥5！'; }
+                    }
+                ]
+            },
+            {
+                id: 'ev_ai_upgrade',
+                title: '【算力扩容】云厂商客户经理推销打折 GPU 算力包',
+                desc: '对方声称今天下单立享 3 折，顺带还能给你们部门贴一个“AI 先锋团队”奖牌。',
+                choices: [
+                    {
+                        label: '立刻囤一批打折显卡（消耗 ¥4）',
+                        effectText: '所有【AI】系员工永久基础 +22（若无 AI 员工则空降 1 名 RPA 脚本）',
+                        cost: 4,
+                        apply: () => {
+                            const aiUnits = getAllBoardUnits().filter(x => getTemplate(x.u.id).faction === 'ai');
+                            if (aiUnits.length > 0) {
+                                aiUnits.forEach(({ u }) => { u.growth += 22; });
+                                return `显卡插满！${aiUnits.length} 名 AI 员工永久基础 +22`;
+                            }
+                            const seat = findFirstEmptySeat();
+                            if (seat) {
+                                state.grid[seat.r][seat.c] = makeUnit('rpa_bot', 1, 15);
+                                checkAutoMerge();
+                                return '顺手部署了 1 台带初始成长的【RPA 自动化脚本】！';
+                            }
+                            state.budget += 6;
+                            return '无处插卡，转手倒卖显卡赚了 +¥6！';
+                        }
+                    },
+                    {
+                        label: '白嫖免费试用额度跑通报告',
+                        effectText: '零成本蹭到 +12% 本季度目标 KPI',
+                        cost: 0,
+                        apply: () => {
+                            const addKpi = Math.round(getQuarterTarget(state.quarter) * 0.12);
+                            state.kpiCurrent += addKpi;
+                            return `白嫖试用算力跑完报表，KPI +${addKpi}！`;
+                        }
+                    }
+                ]
+            },
+            {
+                id: 'ev_audit_recheck',
+                title: '【财务暗访】内审组查出一笔两年前的“神秘团建呆账”',
+                desc: '账目上写着“采购战略级咖啡豆 8 万元”，内审正在等你的解释材料。',
+                choices: [
+                    {
+                        label: '连夜补齐完美合理解释报告',
+                        effectText: '化险为夷！免费保留锁定项刷新简历池，并获得 +¥5 预算',
+                        cost: 0,
+                        apply: () => {
+                            state.budget += 5;
+                            rollShopCandidates(true);
+                            return '50 页附件把内审看晕，顺利过关并结余 +¥5！';
+                        }
+                    },
+                    {
+                        label: '主动退缴并借机申请合规模范奖（消耗 ¥5）',
+                        effectText: '获得上级嘉奖：本季度立刻 +22% 目标 KPI！',
+                        cost: 5,
+                        apply: () => {
+                            const addKpi = Math.round(getQuarterTarget(state.quarter) * 0.22);
+                            state.kpiCurrent += addKpi;
+                            return `获评年度合规先锋！KPI 飙升 +${addKpi}！`;
+                        }
+                    }
+                ]
+            },
+            {
+                id: 'ev_dept_fight',
+                title: '【跨部门撕逼】产品与研发在 300 人大群里吵了起来',
+                desc: '消息已经 999+，大老板刚刚在群里发了一个微笑表情，你必须马上定调。',
+                choices: [
+                    {
+                        label: '各打五十大板，拉会复盘到凌晨',
+                        effectText: '场上所有 1★ 员工受刺激永久基础 +10，且 KPI +10%',
+                        cost: 0,
+                        apply: () => {
+                            let cnt = 0;
+                            getAllBoardUnits().forEach(({ u }) => { if (u.star === 1) { u.growth += 10; cnt++; } });
+                            const addKpi = Math.round(getQuarterTarget(state.quarter) * 0.10);
+                            state.kpiCurrent += addKpi;
+                            return `复盘会效果拔群！${cnt} 名 1★ 员工基础 +10，KPI +${addKpi}`;
+                        }
+                    },
+                    {
+                        label: '自费点全员奶茶平息战火（消耗 ¥3）',
+                        effectText: '全场所有 2★ 及以上核心员工永久基础 +20！',
+                        cost: 3,
+                        apply: () => {
+                            let cnt = 0;
+                            getAllBoardUnits().forEach(({ u }) => { if (u.star >= 2) { u.growth += 20; cnt++; } });
+                            if (cnt === 0) {
+                                getAllBoardUnits().forEach(({ u }) => { u.growth += 8; });
+                                return '全员喝奶茶休战，所有人永久基础 +8！';
+                            }
+                            return `奶茶化解干戈！${cnt} 名高星骨干永久基础 +20`;
+                        }
+                    }
+                ]
+            }
+        ];
+
+        /* =========================================================================
+         * 2. 全局运行时状态与基础工具函数
+         * ========================================================================= */
+        let state = null;
+        let selectedSlot = null;
+        let dragSourceSlot = null;
+        let lastPreviewKey = null;
+        let lastEvalData = null;
+        let isBossMode = false;
+        let isAnimating = false;
+        let restartPending = false;
+        let activeEvent = null;
+        let toastTimer = null;
+        let activeSheet = 1;
+        let undoStack = [];
+        let lastShiftKeyTime = 0;
+        let modalLocked = false;
+        let careerData = { bestQuarter: 1, bestMonthOutput: 0, ipoCount: 0, maxStarById: {} };
+
+        function makeUnit(id, star = 1, growth = 0) {
+            return { uid: Math.random().toString(36).slice(2, 9), id, star, growth };
+        }
+
+        function createNewState() {
+            const grid = Array.from({ length: ROWS }, () => Array(COLS).fill(null));
+            grid[0][1] = makeUnit('up_manager', 1, 0);
+            grid[1][1] = makeUnit('coffee', 1, 0);
+            return {
+                quarter: 1,
+                month: 1,
+                kpiCurrent: 0,
+                budget: 12,
+                rerollCost: 2,
+                grid,
+                bench: Array(BENCH_SIZE).fill(null),
+                shop: [],
+                policies: [],
+                auditId: null,
+                difficultyMult: 1,
+                totalKpiAllTime: 0,
+                bestMonthOutput: 0,
+                quarterHistory: [],
+                ipoAchieved: false
+            };
+        }
+
+        function loadCareerData() {
+            try {
+                const raw = localStorage.getItem(CAREER_KEY);
+                if (raw) {
+                    const p = JSON.parse(raw);
+                    if (p && typeof p === 'object') {
+                        careerData = {
+                            bestQuarter: p.bestQuarter || 1,
+                            bestMonthOutput: p.bestMonthOutput || 0,
+                            ipoCount: p.ipoCount || 0,
+                            maxStarById: p.maxStarById || {}
+                        };
+                    }
+                }
+            } catch (e) {}
+        }
+
+        function saveCareerData() {
+            try { localStorage.setItem(CAREER_KEY, JSON.stringify(careerData)); } catch (e) {}
+        }
+
+        function syncCareerFromCurrentState() {
+            if (!state) return;
+            let changed = false;
+            if (state.quarter > careerData.bestQuarter) { careerData.bestQuarter = state.quarter; changed = true; }
+            if ((state.bestMonthOutput || 0) > careerData.bestMonthOutput) { careerData.bestMonthOutput = state.bestMonthOutput; changed = true; }
+            for (const item of getAllOwnedSlots()) {
+                const prev = careerData.maxStarById[item.u.id] || 0;
+                if (item.u.star > prev) { careerData.maxStarById[item.u.id] = item.u.star; changed = true; }
+            }
+            if (changed) saveCareerData();
+        }
+
+        function getTemplate(id) { return EMPLOYEE_POOL.find(e => e.id === id) || EMPLOYEE_POOL[0]; }
+        function hasPolicy(id) { return Boolean(state && state.policies.includes(id)); }
+        function getActiveAudit() { return (state && state.auditId) ? (AUDIT_MODIFIERS.find(a => a.id === state.auditId) || null) : null; }
+        function getQuarterLabel(q) { return `${2026 + Math.floor((q - 1) / 4)} Q${((q - 1) % 4) + 1}`; }
+
+        function getQuarterTarget(q) {
+            const baseCurve = [0, 650, 1800, 4800, 12000, 30000, 75000, 185000, 450000];
+            const rawTarget = q < baseCurve.length ? baseCurve[q] : Math.round(450000 * Math.pow(2.45, q - 8));
+            const diffMult = (state && state.difficultyMult) ? state.difficultyMult : 1;
+            return Math.round(rawTarget * diffMult);
+        }
+
+        function changeDifficulty(val) {
+            if (isAnimating) return;
+            const mult = parseFloat(val) || 1;
+            state.difficultyMult = mult;
+            saveGame();
+            renderAll();
+            const labels = { '0.75': '轻松 (0.75×)', '1': '标准 (1×)', '1.5': '严格 (1.5×)', '2.2': '狼性 (2.2×)', '3.5': '炼狱 (3.5×)' };
+            showToast(`季度 KPI 考核强度已调整为：${labels[String(mult)] || `${mult}×`}`);
+        }
+
+        function slotKey(r, c) { return `${r},${c}`; }
+        function isSameSlot(a, b) {
+            if (!a || !b || a.zone !== b.zone) return false;
+            return a.zone === 'grid' ? (a.r === b.r && a.c === b.c) : (a.i === b.i);
+        }
+        function cloneSlot(s) {
+            if (!s) return null;
+            return s.zone === 'grid' ? { zone: 'grid', r: s.r, c: s.c } : { zone: 'bench', i: s.i };
+        }
+        function getSlotUnit(slot, customGrid = null, customBench = null) {
+            if (!slot) return null;
+            const g = customGrid || state.grid;
+            const b = customBench || state.bench;
+            return slot.zone === 'grid' ? g[slot.r][slot.c] : b[slot.i];
+        }
+        function setSlotUnit(slot, unit, customGrid = null, customBench = null) {
+            if (!slot) return;
+            const g = customGrid || state.grid;
+            const b = customBench || state.bench;
+            if (slot.zone === 'grid') g[slot.r][slot.c] = unit;
+            else b[slot.i] = unit;
+        }
+        function getSlotLabel(slot) {
+            if (!slot) return 'A1';
+            return slot.zone === 'grid' ? `${COL_LETTERS[slot.c]}${slot.r + 1}` : `茶${slot.i + 1}`;
+        }
+
+        function getAllBoardUnits(customGrid = null) {
+            const g = customGrid || state.grid;
+            const res = [];
+            for (let r = 0; r < ROWS; r++) {
+                for (let c = 0; c < COLS; c++) {
+                    if (g[r][c]) res.push({ r, c, u: g[r][c] });
+                }
+            }
+            return res;
+        }
+
+        function findFirstEmptySeat() {
+            for (let r = 0; r < ROWS; r++) {
+                for (let c = 0; c < COLS; c++) {
+                    if (!state.grid[r][c]) return { r, c };
+                }
+            }
+            return null;
+        }
+
+        function findFirstEmptyBench() {
+            for (let i = 0; i < BENCH_SIZE; i++) {
+                if (!state.bench[i]) return i;
+            }
+            return -1;
+        }
+
+        function getAllOwnedSlots() {
+            const list = [];
+            for (let r = 0; r < ROWS; r++) {
+                for (let c = 0; c < COLS; c++) {
+                    if (state.grid[r][c]) list.push({ zone: 'grid', r, c, u: state.grid[r][c] });
+                }
+            }
+            for (let i = 0; i < BENCH_SIZE; i++) {
+                if (state.bench[i]) list.push({ zone: 'bench', i, u: state.bench[i] });
+            }
+            return list;
+        }
+
+        function countOwnedCopies(id, star = 1) {
+            return getAllOwnedSlots().filter(x => x.u.id === id && x.u.star === star).length;
+        }
+
+        function starBaseMult(star) { return star === 1 ? 1 : star === 2 ? 1.85 : 3.4; }
+        function starFlatMult(star) { return star === 1 ? 1 : star === 2 ? 2.0 : 3.8; }
+        function starGrowMult(star) { return star === 1 ? 1 : star === 2 ? 2 : 4; }
+        function starBuffMult(m, star) { return 1 + (m - 1) * (star === 1 ? 1 : star === 2 ? 1.25 : 1.55); }
+        function formatNum(n) { return Math.round(n).toLocaleString('zh-CN'); }
+        function formatMult(m) { return Number(m.toFixed(2)).toString(); }
+        function getStarText(star) { return '★'.repeat(Math.max(1, Math.min(3, star || 1))); }
+
+        function getOrtho(r, c) {
+            const res = [];
+            for (const [dr, dc] of [[-1, 0], [1, 0], [0, -1], [0, 1]]) {
+                const nr = r + dr, nc = c + dc;
+                if (nr >= 0 && nr < ROWS && nc >= 0 && nc < COLS) res.push({ r: nr, c: nc });
+            }
+            return res;
+        }
+        function getDiag(r, c) {
+            const res = [];
+            for (const [dr, dc] of [[-1, -1], [-1, 1], [1, -1], [1, 1]]) {
+                const nr = r + dr, nc = c + dc;
+                if (nr >= 0 && nr < ROWS && nc >= 0 && nc < COLS) res.push({ r: nr, c: nc });
+            }
+            return res;
+        }
+        function getAround8(r, c) {
+            const res = [];
+            for (let dr = -1; dr <= 1; dr++) {
+                for (let dc = -1; dc <= 1; dc++) {
+                    if (dr === 0 && dc === 0) continue;
+                    const nr = r + dr, nc = c + dc;
+                    if (nr >= 0 && nr < ROWS && nc >= 0 && nc < COLS) res.push({ r: nr, c: nc });
+                }
+            }
+            return res;
+        }
+        function isCorner(r, c) { return (r === 0 || r === ROWS - 1) && (c === 0 || c === COLS - 1); }
+        function isMid6(r, c) { return r >= 1 && r <= 2 && c >= 1 && c <= 3; }
+
+        function isTerrainMatch(unitId, r, c) {
+            switch (unitId) {
+                case 'weekend_warrior': return r === 3;
+                case 'up_manager':
+                case 'pie_director':    return r === 0;
+                case 'window_gazer':    return c === 0;
+                case 'overtime_king':   return c === 4;
+                case 'corner_hermit':   return isCorner(r, c);
+                case 'fengshui_master': return isMid6(r, c);
+                default:                return false;
+            }
+        }
+        function hasTerrainHint(unitId) {
+            return ['weekend_warrior', 'up_manager', 'pie_director', 'window_gazer', 'overtime_king', 'corner_hermit', 'fengshui_master'].includes(unitId);
+        }
+
+        function countFactions(grid) {
+            const counts = { juan: 0, fish: 0, ppt: 0, ops: 0, ai: 0 };
+            for (let r = 0; r < ROWS; r++) {
+                for (let c = 0; c < COLS; c++) {
+                    const u = grid[r][c];
+                    if (u) {
+                        const f = getTemplate(u.id).faction;
+                        if (counts[f] !== undefined) counts[f]++;
+                    }
+                }
+            }
+            return counts;
+        }
+
+        function computeSynergyTiers(counts) {
+            const tiers = {};
+            for (const f of Object.keys(FACTIONS)) {
+                const n = counts[f] || 0;
+                tiers[f] = n >= 8 ? 3 : n >= 5 ? 2 : n >= 3 ? 1 : 0;
+            }
+            return tiers;
+        }
+
+        function getEffectiveRerollCost(customGrid = null) {
+            let cost = hasPolicy('p_free_reroll') ? 1 : (state.rerollCost || 2);
+            const counts = countFactions(customGrid || state.grid);
+            if (counts.ops >= 3) cost -= 1;
+            if (state.auditId === 'audit_cost_cut') cost += 1;
+            return Math.max(1, cost);
+        }
+
+        /* =========================================================================
+         * 3. 撤销栈管理
+         * ========================================================================= */
+        function pushUndoSnapshot(actionLabel) {
+            if (!state) return;
+            undoStack.push({
+                label: actionLabel,
+                grid: state.grid.map(row => row.map(u => u ? { ...u } : null)),
+                bench: state.bench.map(u => u ? { ...u } : null),
+                shop: state.shop.map(s => s ? { ...s } : null),
+                budget: state.budget,
+                selectedSlot: cloneSlot(selectedSlot)
+            });
+            if (undoStack.length > MAX_UNDO_STEPS) undoStack.shift();
+            updateUndoButton();
+        }
+
+        function clearUndoStack() {
+            undoStack = [];
+            updateUndoButton();
+        }
+
+        function updateUndoButton() {
+            const btn = document.getElementById('btn-undo');
+            if (!btn) return;
+            btn.disabled = undoStack.length === 0 || isAnimating;
+            btn.textContent = undoStack.length > 0 ? `↶ 撤销 (${undoStack.length})` : '↶ 撤销';
+        }
+
+        function performUndo() {
+            if (isAnimating || undoStack.length === 0) return;
+            const snap = undoStack.pop();
+            state.grid = snap.grid;
+            state.bench = snap.bench;
+            state.shop = snap.shop;
+            state.budget = snap.budget;
+            selectedSlot = snap.selectedSlot;
+            dragSourceSlot = null;
+            lastPreviewKey = null;
+            saveGame();
+            renderAll();
+            showToast(`已撤销：${snap.label}`);
+        }
+
+        /* =========================================================================
+         * 4. 核心人效与联动结算引擎
+         * ========================================================================= */
+        function evaluateGrid(grid, benchCountOverride = null) {
+            const counts = countFactions(grid);
+            const tiers = computeSynergyTiers(counts);
+            const boardUnits = getAllBoardUnits(grid);
+            const unitCount = boardUnits.length;
+            const emptyCount = ROWS * COLS - unitCount;
+            const benchCount = benchCountOverride !== null ? benchCountOverride : state.bench.filter(Boolean).length;
+            const distinctFactions = Object.values(counts).filter(n => n > 0).length;
+            const auditId = state.auditId;
+            const pressureScale = auditId === 'audit_compliance' ? 2 : 1;
+
+            const cells = Array.from({ length: ROWS }, () => Array(COLS).fill(null));
+
+            // 1. 初始化工位
+            for (let r = 0; r < ROWS; r++) {
+                for (let c = 0; c < COLS; c++) {
+                    const u = grid[r][c];
+                    if (!u) continue;
+                    const tpl = getTemplate(u.id);
+                    let base = Math.round(tpl.base * starBaseMult(u.star) + (u.growth || 0));
+                    const logs = [`基础 ${base}`];
+
+                    if (tpl.id === 'hr_hunter' && state.quarter > 1) {
+                        const qb = (state.quarter - 1) * 6;
+                        base += qb; logs.push(`资历 +${qb}`);
+                    }
+                    if (tpl.faction === 'juan' && tiers.juan >= 1) {
+                        const jb = tiers.juan >= 3 ? 18 : 12;
+                        base += jb; logs.push(`卷王羁绊 +${jb}`);
+                    }
+                    if (tpl.faction === 'ai' && tiers.ai >= 1) {
+                        base += 18; logs.push('智算羁绊 +18');
+                    }
+                    if (tpl.faction === 'fish' && hasPolicy('p_toilet')) {
+                        base += 25; logs.push('如厕补贴 +25');
+                    }
+                    if (isMid6(r, c) && hasPolicy('p_mid_core')) {
+                        base += 30; logs.push('核心战区 +30');
+                    }
+                    if (hasPolicy('p_diag_comm')) {
+                        const diagCnt = getDiag(r, c).filter(p => grid[p.r][p.c]).length;
+                        if (diagCnt > 0) { const db = diagCnt * 8; base += db; logs.push(`斜角沟通 +${db}`); }
+                    }
+
+                    cells[r][c] = {
+                        r, c, u, tpl, base, preCopyBase: base, add: 0,
+                        rawPressure: 0, actualPressure: 0, immune: false, convertMult: 0,
+                        mult: 1, final: 0, logs,
+                        linksIn: new Set(), linksOut: new Set(), linksPressure: new Set()
+                    };
+                }
+            }
+
+            const linkBuff = (src, dst) => {
+                if (!src || !dst || (src.r === dst.r && src.c === dst.c)) return;
+                src.linksOut.add(slotKey(dst.r, dst.c));
+                dst.linksIn.add(slotKey(src.r, src.c));
+            };
+            const linkPressure = (src, dst) => {
+                if (!src || !dst || (src.r === dst.r && src.c === dst.c)) return;
+                src.linksPressure.add(slotKey(dst.r, dst.c));
+                dst.linksPressure.add(slotKey(src.r, src.c));
+            };
+
+            // 2. 基础加值与复制技能
+            for (const { r, c } of boardUnits) {
+                const cell = cells[r][c];
+                const { tpl, u } = cell;
+                const flatM = starFlatMult(u.star);
+
+                if (tpl.id === 'coffee') {
+                    const amt = Math.round(24 * flatM);
+                    getOrtho(r, c).forEach(p => { const t = cells[p.r][p.c]; if (t) { t.add += amt; t.logs.push(`咖啡机 +${amt}`); linkBuff(cell, t); } });
+                } else if (tpl.id === 'snack_cart') {
+                    const amt = Math.round(22 * flatM);
+                    getDiag(r, c).forEach(p => { const t = cells[p.r][p.c]; if (t) { t.add += amt; t.logs.push(`零食车 +${amt}`); linkBuff(cell, t); } });
+                } else if (tpl.id === 'it_support') {
+                    const amt = Math.round(20 * flatM);
+                    getOrtho(r, c).forEach(p => {
+                        const t = cells[p.r][p.c];
+                        if (t && (t.tpl.faction === 'ai' || t.tpl.faction === 'ops')) { t.add += amt; t.logs.push(`网管老哥 +${amt}`); linkBuff(cell, t); }
+                    });
+                } else if (tpl.id === 'weekend_warrior' && r === 3) {
+                    const amt = Math.round(12 * flatM);
+                    for (let cc = 0; cc < COLS; cc++) {
+                        if (cc === c) continue;
+                        const t = cells[r][cc];
+                        if (t && t.tpl.faction === 'juan') { t.add += amt; t.logs.push(`加班侠 +${amt}`); linkBuff(cell, t); }
+                    }
+                } else if (tpl.id === 'buzzword_bot') {
+                    const fSet = new Set();
+                    getOrtho(r, c).forEach(p => { const t = cells[p.r][p.c]; if (t) { fSet.add(t.tpl.faction); linkBuff(t, cell); } });
+                    if (fSet.size > 0) { const amt = fSet.size * Math.round(18 * flatM); cell.add += amt; cell.logs.push(`黑话×${fSet.size}流派 +${amt}`); }
+                } else if (tpl.id === 'meeting_host') {
+                    let rowOthers = 0;
+                    for (let cc = 0; cc < COLS; cc++) { if (cc !== c && cells[r][cc]) rowOthers++; }
+                    if (rowOthers > 0) { const amt = rowOthers * Math.round(15 * flatM); cell.add += amt; cell.logs.push(`拉会×${rowOthers}人 +${amt}`); }
+                } else if (tpl.id === 'crawler_bot' && emptyCount > 0) {
+                    const amt = emptyCount * Math.round(5 * flatM);
+                    cell.add += amt; cell.logs.push(`空位爬虫 +${amt}`);
+                } else if (tpl.id === 'nepo_baby') {
+                    let maxOther = 0, maxSrc = null;
+                    for (const o of boardUnits) {
+                        if (o.r === r && o.c === c) continue;
+                        const oc = cells[o.r][o.c];
+                        if (oc.preCopyBase > maxOther) { maxOther = oc.preCopyBase; maxSrc = oc; }
+                    }
+                    if (maxOther > 0) { cell.add += maxOther; cell.logs.push(`背景复制 +${maxOther}`); linkBuff(maxSrc, cell); }
+                } else if (tpl.id === 'credit_thief') {
+                    [c - 1, c + 1].forEach(nc => {
+                        if (nc >= 0 && nc < COLS && cells[r][nc]) {
+                            const src = cells[r][nc];
+                            const steal = Math.round(src.preCopyBase * 0.6);
+                            cell.add += steal; cell.logs.push(`抢功劳 +${steal}`); linkBuff(src, cell);
+                        }
+                    });
+                } else if (tpl.id === 'digital_twin' && r > 0 && cells[r - 1][c]) {
+                    const up = cells[r - 1][c];
+                    cell.add += up.preCopyBase; cell.logs.push(`复制上格 +${up.preCopyBase}`); linkBuff(up, cell);
+                }
+            }
+
+            // 3. 免疫、转正与压力施加
+            for (const { r, c } of boardUnits) {
+                const cell = cells[r][c];
+                const { tpl } = cell;
+
+                if (tpl.id === 'nepo_baby') cell.immune = true;
+                if (tpl.faction === 'fish' && tiers.fish >= 2) cell.immune = true;
+                if (tpl.id === 'admin_auntie') {
+                    getOrtho(r, c).forEach(p => { const t = cells[p.r][p.c]; if (t) { t.immune = true; linkBuff(cell, t); } });
+                }
+                if (tpl.id === 'ppt_master') {
+                    getOrtho(r, c).forEach(p => { const t = cells[p.r][p.c]; if (t) { t.convertMult = Math.max(t.convertMult, 2); linkBuff(cell, t); } });
+                }
+
+                const pushPressure = (t, baseAmt) => {
+                    if (!t) return;
+                    t.rawPressure += baseAmt * pressureScale;
+                    linkPressure(cell, t);
+                };
+
+                if (tpl.id === 'intern') {
+                    getOrtho(r, c).forEach(p => { const t = cells[p.r][p.c]; if (t && t.tpl.faction !== 'juan') pushPressure(t, 15); });
+                } else if (tpl.id === 'lead_juan') {
+                    getOrtho(r, c).forEach(p => pushPressure(cells[p.r][p.c], 10));
+                } else if (tpl.id === 'overtime_king' && c > 0) {
+                    pushPressure(cells[r][c - 1], 15);
+                } else if (tpl.id === 'pua_master') {
+                    getOrtho(r, c).forEach(p => pushPressure(cells[p.r][p.c], 12));
+                } else if (tpl.id === 'code_monkey' && r < ROWS - 1) {
+                    pushPressure(cells[r + 1][c], 20);
+                } else if (tpl.id === 'ceo_shadow') {
+                    boardUnits.forEach(o => { const t = cells[o.r][o.c]; if (t && t.tpl.faction !== 'juan') pushPressure(t, 8); });
+                } else if (tpl.id === 'credit_thief') {
+                    if (c > 0) pushPressure(cells[r][c - 1], 12);
+                    if (c < COLS - 1) pushPressure(cells[r][c + 1], 12);
+                }
+            }
+
+            // 4. 压力结算
+            let pressuredCount = 0;
+            for (const { r, c } of boardUnits) {
+                const cell = cells[r][c];
+                if (cell.rawPressure > 0) {
+                    if (cell.convertMult > 0) {
+                        const bonus = cell.rawPressure * cell.convertMult;
+                        cell.add += bonus;
+                        cell.actualPressure = 0;
+                        cell.logs.push(`PPT转正 +${bonus}`);
+                    } else if (cell.immune) {
+                        cell.actualPressure = 0;
+                        cell.logs.push(`免疫压力(${cell.rawPressure})`);
+                    } else {
+                        cell.actualPressure = cell.rawPressure;
+                        cell.logs.push(`承压 -${cell.actualPressure}`);
+                        pressuredCount++;
+                    }
+                }
+            }
+
+            // 5. 乘区光环与条件倍率
+            const applyMult = (target, m, label, src = null) => {
+                if (!target || m === 1) return;
+                target.mult *= m;
+                target.logs.push(`${label} ×${formatMult(m)}`);
+                if (src) linkBuff(src, target);
+            };
+
+            for (const { r, c } of boardUnits) {
+                const cell = cells[r][c];
+                const { tpl, u } = cell;
+
+                if (tpl.id === 'weekend_warrior' && r === 3) {
+                    applyMult(cell, starBuffMult(2.2, u.star), '周末底行');
+                } else if (tpl.id === 'lead_juan') {
+                    const m = starBuffMult(1.35, u.star);
+                    for (let cc = 0; cc < COLS; cc++) { if (cc !== c && cells[r][cc]) applyMult(cells[r][cc], m, '奋斗主管', cell); }
+                } else if (tpl.id === 'overtime_king' && c === 4) {
+                    applyMult(cell, starBuffMult(2.5, u.star), '角落肝帝');
+                } else if (tpl.id === 'pua_master') {
+                    let cnt = 0;
+                    getOrtho(r, c).forEach(p => { const t = cells[p.r][p.c]; if (t && t.actualPressure > 0) cnt++; });
+                    if (cnt > 0) applyMult(cell, Math.pow(starBuffMult(1.45, u.star), cnt), `PUA×${cnt}承压`);
+                } else if (tpl.id === 'kpi_police') {
+                    let cnt = 0;
+                    for (let rr = 0; rr < ROWS; rr++) { if (cells[rr][c] && cells[rr][c].tpl.faction === 'juan') cnt++; }
+                    if (cnt > 0) applyMult(cell, Math.pow(starBuffMult(1.35, u.star), cnt), `督察×${cnt}卷`);
+                } else if (tpl.id === 'wolf_sales' && pressuredCount > 0) {
+                    applyMult(cell, Math.pow(starBuffMult(1.4, u.star), pressuredCount), `狼性×${pressuredCount}压`);
+                } else if (tpl.id === 'slack_king') {
+                    const hasJuan = getOrtho(r, c).some(p => cells[p.r][p.c] && cells[p.r][p.c].tpl.faction === 'juan');
+                    if (!hasJuan) applyMult(cell, starBuffMult(2.8, u.star), '清静摸鱼');
+                } else if (tpl.id === 'window_gazer' && c === 0) {
+                    applyMult(cell, starBuffMult(2.3, u.star), '靠窗发呆');
+                } else if (tpl.id === 'milk_tea') {
+                    const m = starBuffMult(1.25, u.star);
+                    const L = c > 0 ? cells[r][c - 1] : null;
+                    const R = c < COLS - 1 ? cells[r][c + 1] : null;
+                    if (L) applyMult(L, m, '拼单奶茶', cell);
+                    if (R) applyMult(R, m, '拼单奶茶', cell);
+                    if (L && R && L.tpl.faction === 'fish' && R.tpl.faction === 'fish') applyMult(cell, starBuffMult(2.0, u.star), '双摸拼单');
+                } else if (tpl.id === 'old_fox') {
+                    const empty8 = getAround8(r, c).filter(p => !cells[p.r][p.c]).length;
+                    if (empty8 > 0) applyMult(cell, Math.pow(starBuffMult(1.25, u.star), empty8), `清静×${empty8}空`);
+                } else if (tpl.id === 'gossip' && c < COLS - 1 && cells[r][c + 1]) {
+                    applyMult(cells[r][c + 1], starBuffMult(1.4, u.star), '八卦加速', cell);
+                } else if (tpl.id === 'corner_hermit' && isCorner(r, c)) {
+                    applyMult(cell, starBuffMult(3.0, u.star), '角落隐士');
+                } else if (tpl.id === 'toilet_god') {
+                    const stacks = Math.floor(state.budget / 2);
+                    const bonus = Math.min(2.5, stacks * 0.15 * (u.star === 1 ? 1 : u.star === 2 ? 1.25 : 1.5));
+                    if (bonus > 0) applyMult(cell, 1 + bonus, `存款(${stacks}层)`);
+                } else if (tpl.id === 'sick_leave' && unitCount <= 10) {
+                    applyMult(cell, starBuffMult(3.2, u.star), '精简摸鱼');
+                } else if (tpl.id === 'up_manager' && r === 0) {
+                    applyMult(cell, starBuffMult(2.3, u.star), '前排汇报');
+                } else if (tpl.id === 'okr_maniac') {
+                    const m = starBuffMult(1.5, u.star);
+                    getOrtho(r, c).forEach(p => { const t = cells[p.r][p.c]; if (t && t.tpl.faction === 'ppt') applyMult(t, m, 'OKR对齐', cell); });
+                } else if (tpl.id === 'meeting_host') {
+                    const m = starBuffMult(1.12, u.star);
+                    for (let cc = 0; cc < COLS; cc++) { if (cc !== c && cells[r][cc]) applyMult(cells[r][cc], m, '拉会赋能', cell); }
+                } else if (tpl.id === 'pie_director' && r === 0) {
+                    const m = starBuffMult(1.65, u.star);
+                    for (let rr = 1; rr < ROWS; rr++) { if (cells[rr][c]) applyMult(cells[rr][c], m, '画饼总监', cell); }
+                } else if (tpl.id === 'alignment_vp') {
+                    const m = starBuffMult(1.55, u.star);
+                    for (let rr = 0; rr < ROWS; rr++) { if (rr !== r && cells[rr][c] && cells[rr][c].tpl.faction === 'ppt') applyMult(cells[rr][c], m, '颗粒度VP', cell); }
+                } else if (tpl.id === 'admin_auntie') {
+                    const m = starBuffMult(1.2, u.star);
+                    getOrtho(r, c).forEach(p => { const t = cells[p.r][p.c]; if (t) applyMult(t, m, '行政大姐', cell); });
+                } else if (tpl.id === 'it_support') {
+                    const m = starBuffMult(1.25, u.star);
+                    getOrtho(r, c).forEach(p => { const t = cells[p.r][p.c]; if (t && (t.tpl.faction === 'ai' || t.tpl.faction === 'ops')) applyMult(t, m, '网管重启', cell); });
+                } else if (tpl.id === 'reimburse_pro' && counts.ops >= 3) {
+                    applyMult(cell, starBuffMult(2.4, u.star), '后勤成团');
+                } else if (tpl.id === 'finance_god' && state.budget >= 10) {
+                    applyMult(cell, starBuffMult(2.2, u.star), '现金充沛');
+                } else if (tpl.id === 'fengshui_master' && isMid6(r, c)) {
+                    const m = starBuffMult(1.22, u.star);
+                    getAround8(r, c).forEach(p => { const t = cells[p.r][p.c]; if (t) applyMult(t, m, '工位风水', cell); });
+                } else if (tpl.id === 'union_chair') {
+                    const m = starBuffMult(1.35, u.star);
+                    boardUnits.forEach(o => { const t = cells[o.r][o.c]; if (t && t.u.star === 1) applyMult(t, m, '工会福利', cell); });
+                } else if (tpl.id === 'prompt_eng') {
+                    const m = starBuffMult(1.35, u.star);
+                    getOrtho(r, c).forEach(p => { const t = cells[p.r][p.c]; if (t && (t.tpl.faction === 'ai' || t.tpl.faction === 'ppt')) applyMult(t, m, '提示词', cell); });
+                } else if (tpl.id === 'algo_eng') {
+                    let aiCnt = 0;
+                    getOrtho(r, c).forEach(p => { const t = cells[p.r][p.c]; if (t && t.tpl.faction === 'ai') { aiCnt++; linkBuff(t, cell); } });
+                    if (aiCnt > 0) applyMult(cell, Math.pow(starBuffMult(1.45, u.star), aiCnt), `调参×${aiCnt}AI`);
+                } else if (tpl.id === 'gpu_cluster') {
+                    getOrtho(r, c).forEach(p => {
+                        const t = cells[p.r][p.c];
+                        if (t) applyMult(t, starBuffMult(t.tpl.faction === 'ai' ? 1.55 : 1.35, u.star), '算力机柜', cell);
+                    });
+                } else if (tpl.id === 'digital_twin' && r > 0 && cells[r - 1][c]) {
+                    applyMult(cells[r - 1][c], starBuffMult(1.45, u.star), '数字分身', cell);
+                } else if (tpl.id === 'agent_swarm' && counts.ai > 0) {
+                    applyMult(cell, Math.pow(starBuffMult(1.28, u.star), counts.ai), `蜂群×${counts.ai}AI`);
+                } else if (tpl.id === 'ai_node') {
+                    const fSet = new Set();
+                    getAround8(r, c).forEach(p => { const t = cells[p.r][p.c]; if (t) { fSet.add(t.tpl.faction); linkBuff(t, cell); } });
+                    if (fSet.size > 0) applyMult(cell, Math.pow(starBuffMult(1.45, u.star), fSet.size), `生态×${fSet.size}派`);
+                } else if (tpl.id === 'agi_core') {
+                    const m = starBuffMult(1.35, u.star);
+                    getAround8(r, c).forEach(p => { const t = cells[p.r][p.c]; if (t) applyMult(t, m, 'AGI奇点', cell); });
+                }
+            }
+
+            // 6. 单体羁绊、红头文件与审计
+            for (const { r, c } of boardUnits) {
+                const cell = cells[r][c];
+                const { tpl, u } = cell;
+
+                if (tpl.faction === 'juan' && tiers.juan >= 2) applyMult(cell, tiers.juan >= 3 ? 1.70 : 1.30, '卷王羁绊');
+                if (tpl.faction === 'fish' && tiers.fish >= 3) applyMult(cell, 1.55, '摸鱼羁绊');
+                if (tpl.faction === 'ppt' && tiers.ppt >= 1) applyMult(cell, tiers.ppt >= 2 ? 1.45 : 1.20, 'PPT羁绊');
+                if (tpl.faction === 'ops' && tiers.ops >= 3) applyMult(cell, 1.50, '后勤羁绊');
+                if (tpl.faction === 'ai' && tiers.ai >= 3) applyMult(cell, 1.65, '智算羁绊');
+
+                if (tpl.faction === 'juan' && hasPolicy('p_996')) applyMult(cell, 1.45, '996协议');
+                if (r === 0 && hasPolicy('p_ppt_culture')) applyMult(cell, 1.50, '向上文化');
+                if (u.star >= 2 && hasPolicy('p_star_power')) applyMult(cell, 1.50, '职级倒挂');
+                if ((tpl.faction === 'ai' || tpl.faction === 'ops') && hasPolicy('p_ai_first')) applyMult(cell, 1.50, 'AllInAI');
+                if (c === 0 && hasPolicy('p_window_light')) applyMult(cell, 1.45, '靠窗补贴');
+                if (isCorner(r, c) && hasPolicy('p_corner_shield')) applyMult(cell, 1.60, '角落保护');
+                if (r === 3 && hasPolicy('p_row4_hustle')) applyMult(cell, 1.45, '后排发力');
+
+                if (auditId === 'audit_inspection') {
+                    if (r === 0) applyMult(cell, 0.65, '巡检前排');
+                    if (r === 3) applyMult(cell, 1.55, '巡检后排');
+                } else if (auditId === 'audit_anti_slack' && tpl.faction === 'fish') {
+                    const hasColleague = getOrtho(r, c).some(p => cells[p.r][p.c]);
+                    applyMult(cell, hasColleague ? 1.20 : 0.65, hasColleague ? '暗访合规' : '摸鱼被抓');
+                } else if (auditId === 'audit_flat') {
+                    applyMult(cell, u.star === 1 ? 1.35 : 0.85, '扁平改革');
+                } else if (auditId === 'audit_power_limit') {
+                    if (tpl.faction === 'ai') applyMult(cell, 0.75, '算力限电');
+                    if (tpl.faction === 'ops' || tpl.faction === 'ppt') applyMult(cell, 1.25, '能耗倾斜');
+                }
+
+                cell.final = Math.round(Math.max(0, cell.base + cell.add - cell.actualPressure) * cell.mult);
+            }
+
+            // 7. 全局乘区
+            let globalMult = 1;
+            const globalLogs = [];
+            const addGlobal = (m, label) => { globalMult *= m; globalLogs.push(`${label}×${formatMult(m)}`); };
+
+            for (const { r, c } of boardUnits) {
+                const { tpl, u } = cells[r][c];
+                const boostScale = u.star === 1 ? 1 : u.star === 2 ? 1.35 : 1.75;
+                if (tpl.id === 'ceo_shadow' && counts.juan > 0) addGlobal(1 + 0.10 * boostScale * counts.juan, '铁血COO');
+                else if (tpl.id === 'hidden_boss') addGlobal(starBuffMult(1.35, u.star), '隐形股东');
+                else if (tpl.id === 'board_advisor' && state.policies.length > 0) addGlobal(1 + 0.12 * boostScale * state.policies.length, '务虚顾问');
+                else if (tpl.id === 'ops_director' && counts.ops > 0) addGlobal(1 + 0.12 * boostScale * counts.ops, '后勤总管');
+            }
+
+            if (tiers.ppt >= 3) addGlobal(1.35, '汇报天团Ⅲ');
+            if (hasPolicy('p_full_office') && unitCount > 0) addGlobal(1 + 0.05 * unitCount, '饱和考核');
+            if (hasPolicy('p_diversity') && distinctFactions >= 5) addGlobal(1.60, '五派闭环');
+            if (hasPolicy('p_lean_bonus') && unitCount <= 12) addGlobal(1.40, '精兵津贴');
+            if (hasPolicy('p_bench_buff') && benchCount > 0) addGlobal(1 + 0.07 * benchCount, '茶水间轮休');
+            if (hasPolicy('p_pressure_pay') && pressuredCount > 0) addGlobal(1 + 0.08 * pressuredCount, '抗压津贴');
+            if (auditId === 'audit_lean') addGlobal(unitCount <= 12 ? 1.30 : 0.85, unitCount <= 12 ? '精兵督查✓' : '超编罚扣');
+            if (auditId === 'audit_sprint') addGlobal(1.25, '冲刺审计');
+
+            let sumCellFinals = 0;
+            for (const { r, c } of boardUnits) sumCellFinals += cells[r][c].final;
+            const total = Math.round(sumCellFinals * globalMult);
+
+            // 8. 月度预算估算
+            let monthlyBudgetGain = 7 + Math.min(5, Math.floor((state.quarter - 1) / 2));
+            if (auditId === 'audit_sprint') monthlyBudgetGain -= 2;
+            for (const { u, tpl } of boardUnits.map(x => cells[x.r][x.c])) {
+                if (tpl.id === 'hr_hunter') monthlyBudgetGain += u.star === 1 ? 2 : u.star === 2 ? 3 : 5;
+                if (tpl.id === 'reimburse_pro') monthlyBudgetGain += 2;
+                if (tpl.id === 'finance_god') monthlyBudgetGain += 3;
+                if (tpl.id === 'union_chair') monthlyBudgetGain += 2;
+                if (tpl.id === 'sick_leave') monthlyBudgetGain += 2;
+                if (tpl.id === 'crawler_bot') monthlyBudgetGain += 1;
+            }
+            if (tiers.fish >= 3) monthlyBudgetGain += 5;
+            else if (tiers.fish >= 2) monthlyBudgetGain += 3;
+            else if (tiers.fish >= 1) monthlyBudgetGain += 2;
+            if (hasPolicy('p_toilet')) monthlyBudgetGain += 2;
+            if (hasPolicy('p_free_reroll')) monthlyBudgetGain += 3;
+            if (hasPolicy('p_interest')) monthlyBudgetGain += Math.min(8, Math.floor(state.budget / 5));
+            monthlyBudgetGain = Math.max(2, monthlyBudgetGain);
+
+            return { cells, sumCellFinals, globalMult, globalLogs, total, counts, tiers, distinctFactions, unitCount, benchCount, pressuredCount, monthlyBudgetGain };
+        }
+
+        function simulateSwapDelta(slotA, slotB) {
+            if (!slotA || !slotB || isSameSlot(slotA, slotB)) return null;
+            const unitA = getSlotUnit(slotA);
+            const unitB = getSlotUnit(slotB);
+            if (!unitA && !unitB) return null;
+
+            const simGrid = state.grid.map(row => row.map(c => c ? { ...c } : null));
+            const simBench = state.bench.map(u => u ? { ...u } : null);
+            setSlotUnit(slotA, unitB, simGrid, simBench);
+            setSlotUnit(slotB, unitA, simGrid, simBench);
+            const simEval = evaluateGrid(simGrid, simBench.filter(Boolean).length);
+            const baseTotal = lastEvalData ? lastEvalData.total : evaluateGrid(state.grid).total;
+            return simEval.total - baseTotal;
+        }
+
+        /* =========================================================================
+         * 5. 3 合 1 自动合成与 HR 商店
+         * ========================================================================= */
+        function checkAutoMerge() {
+            const messages = [];
+            let mergedAny = true;
+            while (mergedAny) {
+                mergedAny = false;
+                const groups = new Map();
+                for (const item of getAllOwnedSlots()) {
+                    if (item.u.star >= 3) continue;
+                    const key = `${item.u.id}__${item.u.star}`;
+                    if (!groups.has(key)) groups.set(key, []);
+                    groups.get(key).push(item);
+                }
+                for (const list of groups.values()) {
+                    if (list.length >= 3) {
+                        const [target, s1, s2] = list;
+                        target.u.star += 1;
+                        target.u.growth = (target.u.growth || 0) + (s1.u.growth || 0) + (s2.u.growth || 0);
+                        setSlotUnit(s1, null);
+                        setSlotUnit(s2, null);
+                        if (selectedSlot && (isSameSlot(selectedSlot, s1) || isSameSlot(selectedSlot, s2))) {
+                            selectedSlot = target.zone === 'grid' ? { zone: 'grid', r: target.r, c: target.c } : { zone: 'bench', i: target.i };
+                        }
+                        messages.push(`晋升成功！3 名【${getTemplate(target.u.id).name}】合成为 ${getStarText(target.u.star)} (${getSlotLabel(target)})`);
+                        mergedAny = true;
+                        break;
+                    }
+                }
+            }
+            return messages.length > 0 ? messages.join('；') : null;
+        }
+
+        function pickWeightedRarity() {
+            const q = state.quarter;
+            const weights = q <= 1 ? [68, 27, 5, 0] : q === 2 ? [50, 35, 13, 2] : q === 3 ? [36, 36, 22, 6] : [26, 34, 28, 12];
+            let roll = Math.random() * weights.reduce((a, b) => a + b, 0);
+            for (let i = 0; i < weights.length; i++) {
+                roll -= weights[i];
+                if (roll <= 0) return i + 1;
+            }
+            return 1;
+        }
+
+        function drawCandidateTemplate() {
+            const uniqueOwned = [...new Set(getAllOwnedSlots().filter(x => x.u.star === 1).map(x => x.u.id))];
+            if (uniqueOwned.length > 0 && Math.random() < 0.22) {
+                return getTemplate(uniqueOwned[Math.floor(Math.random() * uniqueOwned.length)]);
+            }
+            const rarity = pickWeightedRarity();
+            const pool = EMPLOYEE_POOL.filter(e => e.rarity === rarity);
+            return pool[Math.floor(Math.random() * pool.length)] || EMPLOYEE_POOL[0];
+        }
+
+        function rollShopCandidates(keepLocked = true) {
+            if (!Array.isArray(state.shop) || state.shop.length !== 4) state.shop = Array(4).fill(null);
+            for (let i = 0; i < 4; i++) {
+                const prev = state.shop[i];
+                if (keepLocked && prev && prev.locked && !prev.bought) continue;
+                state.shop[i] = { id: drawCandidateTemplate().id, locked: false, bought: false };
+            }
+        }
+
+        function rerollShop() {
+            if (isAnimating) return;
+            const unlockedCount = state.shop.filter(s => !s || !s.locked || s.bought).length;
+            if (unlockedCount === 0) { showToast('全部 4 份简历都已锁定，请先解锁至少 1 份再刷新'); return; }
+            const cost = getEffectiveRerollCost();
+            if (state.budget < cost) { showToast(`招聘预算不足（刷新需 ¥${cost}）`); return; }
+            state.budget -= cost;
+            clearUndoStack();
+            rollShopCandidates(true);
+            saveGame();
+            renderAll();
+            showToast(`已刷新未锁定简历 (-¥${cost})`);
+        }
+
+        function toggleLockShopItem(idx) {
+            if (isAnimating) return;
+            const item = state.shop[idx];
+            if (!item || item.bought) return;
+            item.locked = !item.locked;
+            saveGame();
+            renderShop();
+            showToast(item.locked ? '已锁定该份简历（跨月保留）' : '已取消锁定');
+        }
+
+        function buyShopItem(idx) {
+            if (isAnimating) return;
+            const item = state.shop[idx];
+            if (!item || item.bought) return;
+            const tpl = getTemplate(item.id);
+            if (state.budget < tpl.cost) { showToast(`预算不足！录用【${tpl.name}】需 ¥${tpl.cost}`); return; }
+
+            const emptySeat = findFirstEmptySeat();
+            const emptyBench = findFirstEmptyBench();
+            const canDirectMerge = countOwnedCopies(tpl.id, 1) >= 2;
+            if (!emptySeat && emptyBench === -1 && !canDirectMerge) {
+                showToast('工位与茶水间已满！可优化冗余员工或等待凑齐 3 合 1');
+                return;
+            }
+
+            pushUndoSnapshot(`录用 ${tpl.name}`);
+            state.budget -= tpl.cost;
+            if (hasPolicy('p_hire_rebate')) state.budget += 1;
+
+            if (emptySeat) {
+                state.grid[emptySeat.r][emptySeat.c] = makeUnit(tpl.id, 1, 0);
+            } else if (emptyBench !== -1) {
+                state.bench[emptyBench] = makeUnit(tpl.id, 1, 0);
+            } else {
+                const target = getAllOwnedSlots().find(x => x.u.id === tpl.id && x.u.star === 1);
+                if (!target) { showToast('合成状态异常，请重试'); return; }
+                target.u.star += 1;
+                const others = getAllOwnedSlots().filter(x => x.u.id === tpl.id && x.u.star === 1);
+                if (others.length >= 1) {
+                    target.u.growth = (target.u.growth || 0) + (others[0].u.growth || 0);
+                    if (selectedSlot && isSameSlot(selectedSlot, others[0])) {
+                        selectedSlot = target.zone === 'grid' ? { zone: 'grid', r: target.r, c: target.c } : { zone: 'bench', i: target.i };
+                    }
+                    setSlotUnit(others[0], null);
+                }
+                const extraMsg = checkAutoMerge();
+                item.bought = true;
+                item.locked = false;
+                syncCareerFromCurrentState();
+                saveGame();
+                renderAll();
+                showToast(extraMsg || `满格直合！3 名【${tpl.name}】自动晋升为 ${getStarText(target.u.star)}！`);
+                return;
+            }
+
+            item.bought = true;
+            item.locked = false;
+            const mergeMsg = checkAutoMerge();
+            syncCareerFromCurrentState();
+            saveGame();
+            renderAll();
+
+            if (mergeMsg) showToast(mergeMsg);
+            else if (emptySeat) showToast(`已录用【${tpl.name}】入座 ${COL_LETTERS[emptySeat.c]}${emptySeat.r + 1}${hasPolicy('p_hire_rebate') ? '（返佣+¥1）' : ''}`);
+            else showToast(`工位已满，【${tpl.name}】已暂存至茶水间 茶${emptyBench + 1}`);
+        }
+
+        function fireSelectedUnit() {
+            if (isAnimating || !selectedSlot) return;
+            const u = getSlotUnit(selectedSlot);
+            if (!u) return;
+            const tpl = getTemplate(u.id);
+            pushUndoSnapshot(`优化 ${tpl.name}`);
+            const invested = tpl.cost * (u.star === 1 ? 1 : u.star === 2 ? 2 : 4);
+            const refund = Math.max(1, Math.ceil(invested * (state.auditId === 'audit_cost_cut' ? 1.0 : 0.65)));
+            setSlotUnit(selectedSlot, null);
+            state.budget += refund;
+            selectedSlot = null;
+            clearPreviewOnly();
+            saveGame();
+            renderAll();
+            showToast(`已优化【${tpl.name} ${getStarText(u.star)}】，回收预算 +¥${refund}`);
+        }
+
+        /* =========================================================================
+         * 6. 交互：点击换座、拖拽换座与零抖动悬停预览
+         * ========================================================================= */
+        function updateDeltaBar(text, mode = 'hidden') {
+            const el = document.getElementById('ui-delta-bar');
+            if (!el) return;
+            el.classList.remove('hidden', 'inline-flex', 'bg-emerald-100', 'text-emerald-800', 'border', 'border-emerald-300', 'bg-red-100', 'text-red-800', 'border-red-300', 'bg-gray-100', 'text-gray-600', 'border-gray-300');
+            if (mode === 'hidden') { el.classList.add('hidden'); el.textContent = ''; return; }
+            el.classList.add('inline-flex', 'border');
+            if (mode === 'pos') el.classList.add('bg-emerald-100', 'text-emerald-800', 'border-emerald-300');
+            else if (mode === 'neg') el.classList.add('bg-red-100', 'text-red-800', 'border-red-300');
+            else el.classList.add('bg-gray-100', 'text-gray-600', 'border-gray-300');
+            el.textContent = text;
+        }
+
+        function getSlotEl(slot) {
+            if (!slot) return null;
+            return slot.zone === 'grid'
+                ? document.querySelector(`[data-grid-slot="${slot.r},${slot.c}"]`)
+                : document.querySelector(`[data-bench-slot="${slot.i}"]`);
+        }
+
+        function clearDeltaBadges() { document.querySelectorAll('.delta-badge').forEach(b => b.remove()); }
+        function clearLinkClasses() {
+            document.querySelectorAll('.grid-cell').forEach(td => {
+                td.classList.remove('linked-in', 'linked-out', 'linked-both', 'linked-pressure', 'zone-hint');
+            });
+        }
+
+        function applyLinkHighlights(focalSlot) {
+            clearLinkClasses();
+            if (!focalSlot || focalSlot.zone !== 'grid' || !lastEvalData) return;
+            const cell = lastEvalData.cells[focalSlot.r][focalSlot.c];
+            if (!cell) return;
+
+            for (let r = 0; r < ROWS; r++) {
+                for (let c = 0; c < COLS; c++) {
+                    const td = document.querySelector(`[data-grid-slot="${r},${c}"]`);
+                    if (!td) continue;
+                    const k = slotKey(r, c);
+                    if (hasTerrainHint(cell.tpl.id) && isTerrainMatch(cell.tpl.id, r, c)) td.classList.add('zone-hint');
+                    if (r === focalSlot.r && c === focalSlot.c) continue;
+                    const isIn = cell.linksIn.has(k), isOut = cell.linksOut.has(k), isP = cell.linksPressure.has(k);
+                    if (isIn && isOut) td.classList.add('linked-both');
+                    else if (isOut) td.classList.add('linked-out');
+                    else if (isIn) td.classList.add('linked-in');
+                    if (isP) td.classList.add('linked-pressure');
+                }
+            }
+        }
+
+        function updateFormulaBarForSlot(slot) {
+            const refEl = document.getElementById('ui-cell-ref');
+            const fxEl = document.getElementById('ui-formula-bar');
+            if (!refEl || !fxEl) return;
+            if (!slot) {
+                refEl.textContent = 'A1';
+                fxEl.textContent = '=SUM(A1:E4) // 支持直接拖拽或点击换座，悬停目标工位自动预览收益差值';
+                return;
+            }
+            refEl.textContent = getSlotLabel(slot);
+            if (slot.zone === 'bench') {
+                const u = state.bench[slot.i];
+                fxEl.textContent = u
+                    ? `=STANDBY("${getTemplate(u.id).name}", "${getStarText(u.star)}") // 待岗不产出，不占编制`
+                    : '=BENCH_EMPTY() // 可拖入工位员工暂存，凑齐 3 合 1 自动晋升';
+                return;
+            }
+            const cell = lastEvalData ? lastEvalData.cells[slot.r][slot.c] : null;
+            fxEl.textContent = cell
+                ? `=${cell.tpl.name}(${cell.logs.join(' | ')}) => ${formatNum(cell.final)}`
+                : '=EMPTY() // 点击或拖入员工以激活此工位';
+        }
+
+        function showSwapPreview(sourceSlot, targetSlot) {
+            if (!sourceSlot || !targetSlot || isSameSlot(sourceSlot, targetSlot)) return;
+            const key = `${getSlotLabel(sourceSlot)}->${getSlotLabel(targetSlot)}`;
+            if (key === lastPreviewKey) return;
+            lastPreviewKey = key;
+
+            clearDeltaBadges();
+            const delta = simulateSwapDelta(sourceSlot, targetSlot);
+            if (delta === null) { updateDeltaBar('', 'hidden'); return; }
+            const absText = delta > 0 ? `+${formatNum(delta)} ▲` : delta < 0 ? `${formatNum(delta)} ▼` : '±0';
+            updateDeltaBar(`换位预览 ${absText}`, delta > 0 ? 'pos' : delta < 0 ? 'neg' : 'neutral');
+
+            const targetEl = getSlotEl(targetSlot);
+            if (targetEl) {
+                const badge = document.createElement('div');
+                badge.className = `delta-badge ${delta > 0 ? 'bg-emerald-600 text-white' : delta < 0 ? 'bg-red-600 text-white' : 'bg-gray-600 text-white'}`;
+                badge.textContent = absText;
+                targetEl.appendChild(badge);
+            }
+        }
+
+        function clearPreviewOnly() {
+            lastPreviewKey = null;
+            clearDeltaBadges();
+            updateDeltaBar('', 'hidden');
+            updateFormulaBarForSlot(selectedSlot);
+            applyLinkHighlights(selectedSlot);
+        }
+
+        function swapSlots(slotA, slotB) {
+            if (!slotA || !slotB || isSameSlot(slotA, slotB)) return;
+            const uA = getSlotUnit(slotA), uB = getSlotUnit(slotB);
+            if (!uA && !uB) return;
+            pushUndoSnapshot(`换座 ${getSlotLabel(slotA)}↔${getSlotLabel(slotB)}`);
+            setSlotUnit(slotA, uB);
+            setSlotUnit(slotB, uA);
+            selectedSlot = slotB;
+            dragSourceSlot = null;
+            lastPreviewKey = null;
+            saveGame();
+            renderAll();
+        }
+
+        function onSlotClick(zone, a, b = null) {
+            if (isAnimating) return;
+            const clicked = zone === 'grid' ? { zone: 'grid', r: a, c: b } : { zone: 'bench', i: a };
+            if (!selectedSlot) { selectedSlot = clicked; renderSelectionAndInspector(); return; }
+            if (isSameSlot(selectedSlot, clicked)) { selectedSlot = null; renderSelectionAndInspector(); return; }
+            if (getSlotUnit(selectedSlot) || getSlotUnit(clicked)) {
+                swapSlots(selectedSlot, clicked);
+                showToast(`已调整座位：${getSlotLabel(clicked)} 已更新`);
+            } else {
+                selectedSlot = clicked;
+                renderSelectionAndInspector();
+            }
+        }
+
+        function onSlotHoverEnter(zone, a, b = null) {
+            if (isAnimating || dragSourceSlot) return;
+            const hovered = zone === 'grid' ? { zone: 'grid', r: a, c: b } : { zone: 'bench', i: a };
+            if (selectedSlot && !isSameSlot(selectedSlot, hovered)) {
+                if (getSlotUnit(selectedSlot) || getSlotUnit(hovered)) {
+                    showSwapPreview(selectedSlot, hovered);
+                    return;
+                }
+            }
+            if (!selectedSlot) {
+                updateFormulaBarForSlot(hovered);
+                applyLinkHighlights(hovered);
+                if (getSlotUnit(hovered)) updateDeltaBar('点击选中后悬停他格可预览换位差值', 'neutral');
+                else updateDeltaBar('', 'hidden');
+            }
+        }
+
+        function onSlotHoverLeave() {
+            if (isAnimating || dragSourceSlot) return;
+            clearPreviewOnly();
+        }
+
+        function onSlotDragStart(e, zone, a, b = null) {
+            if (isAnimating) { e.preventDefault(); return; }
+            const slot = zone === 'grid' ? { zone: 'grid', r: a, c: b } : { zone: 'bench', i: a };
+            if (!getSlotUnit(slot)) { e.preventDefault(); return; }
+            dragSourceSlot = slot;
+            selectedSlot = slot;
+            e.dataTransfer.effectAllowed = 'move';
+            e.dataTransfer.setData('text/plain', getSlotLabel(slot));
+            const el = getSlotEl(slot);
+            if (el) el.classList.add('dragging-source');
+            applyLinkHighlights(slot);
+            updateFormulaBarForSlot(slot);
+        }
+
+        function onSlotDragOver(e, zone, a, b = null) {
+            if (!dragSourceSlot || isAnimating) return;
+            e.preventDefault();
+            e.dataTransfer.dropEffect = 'move';
+            const target = zone === 'grid' ? { zone: 'grid', r: a, c: b } : { zone: 'bench', i: a };
+            const el = getSlotEl(target);
+            if (el && !isSameSlot(dragSourceSlot, target)) {
+                el.classList.add('drag-over');
+                showSwapPreview(dragSourceSlot, target);
+            }
+        }
+
+        function onSlotDragLeave(zone, a, b = null) {
+            const target = zone === 'grid' ? { zone: 'grid', r: a, c: b } : { zone: 'bench', i: a };
+            const el = getSlotEl(target);
+            if (el) el.classList.remove('drag-over');
+        }
+
+        function onSlotDrop(e, zone, a, b = null) {
+            if (!dragSourceSlot || isAnimating) return;
+            e.preventDefault();
+            const target = zone === 'grid' ? { zone: 'grid', r: a, c: b } : { zone: 'bench', i: a };
+            document.querySelectorAll('.drag-over, .dragging-source').forEach(el => el.classList.remove('drag-over', 'dragging-source'));
+            if (!isSameSlot(dragSourceSlot, target)) swapSlots(dragSourceSlot, target);
+            else { dragSourceSlot = null; clearPreviewOnly(); }
+        }
+
+        function onSlotDragEnd() {
+            dragSourceSlot = null;
+            document.querySelectorAll('.drag-over, .dragging-source').forEach(el => el.classList.remove('drag-over', 'dragging-source'));
+            clearPreviewOnly();
+        }
+
+        /* =========================================================================
+         * 7. 月度核算与季度大考结算
+         * ========================================================================= */
+        function runMonthlySettlement() {
+            if (isAnimating) return;
+            isAnimating = true;
+            const evalData = evaluateGrid(state.grid);
+            lastEvalData = evalData;
+
+            const btn = document.getElementById('btn-settle');
+            if (btn) btn.disabled = true;
+
+            document.querySelectorAll('.grid-cell').forEach(td => {
+                const coord = td.dataset.gridSlot;
+                if (coord) {
+                    const [r, c] = coord.split(',').map(Number);
+                    if (state.grid[r][c]) td.classList.add('calc-flash');
+                }
+            });
+
+            setTimeout(() => {
+                document.querySelectorAll('.calc-flash').forEach(td => td.classList.remove('calc-flash'));
+
+                const gained = evalData.total;
+                state.kpiCurrent += gained;
+                state.totalKpiAllTime = (state.totalKpiAllTime || 0) + gained;
+                if (gained > (state.bestMonthOutput || 0)) state.bestMonthOutput = gained;
+
+                const budgetGain = evalData.monthlyBudgetGain;
+                state.budget += budgetGain;
+
+                const aiGrowthMult = evalData.tiers.ai >= 2 ? 2 : 1;
+                const growthLogs = [];
+                const boardUnits = getAllBoardUnits();
+                boardUnits.forEach(({ r, c, u }) => {
+                    const tpl = getTemplate(u.id);
+                    const cell = evalData.cells[r][c];
+                    const gm = starGrowMult(u.star) * aiGrowthMult;
+                    if (tpl.id === 'rpa_bot') u.growth += 8 * gm;
+                    else if (tpl.id === 'code_monkey') u.growth += 10 * gm;
+                    else if (tpl.id === 'agi_core') u.growth += 25 * gm;
+                    else if (tpl.id === 'weekly_report' && cell && cell.final >= 60) u.growth += 14 * gm;
+                });
+
+                if (evalData.tiers.ops >= 3) {
+                    boardUnits.forEach(({ u }) => { u.growth += 6 * aiGrowthMult; });
+                    growthLogs.push(`后勤Ⅲ全员+${6 * aiGrowthMult}`);
+                } else if (evalData.tiers.ops >= 2 && boardUnits.length > 0) {
+                    [...boardUnits].sort(() => Math.random() - 0.5).slice(0, 2).forEach(({ u }) => { u.growth += 8 * aiGrowthMult; });
+                    growthLogs.push(`后勤Ⅱ培养2人+${8 * aiGrowthMult}`);
+                }
+
+                const isQuarterEnd = state.month >= 3;
+                isAnimating = false;
+                clearUndoStack();
+                syncCareerFromCurrentState();
+                if (btn) btn.disabled = false;
+
+                if (!isQuarterEnd) {
+                    state.month += 1;
+                    rollShopCandidates(true);
+                    saveGame();
+                    renderAll();
+                    showToast(`本月核算完成：KPI +${formatNum(gained)}，预算 +¥${budgetGain}${growthLogs.length ? ' · ' + growthLogs.join('，') : ''}`);
+                    if (state.month === 2) {
+                        const ev = EVENTS_POOL[Math.floor(Math.random() * EVENTS_POOL.length)];
+                        setTimeout(() => openEventModal(ev), 220);
+                    }
+                } else {
+                    const target = getQuarterTarget(state.quarter);
+                    if (state.kpiCurrent >= target) {
+                        if (!Array.isArray(state.quarterHistory)) state.quarterHistory = [];
+                        const audit = getActiveAudit();
+                        state.quarterHistory.push({
+                            quarter: state.quarter,
+                            label: getQuarterLabel(state.quarter),
+                            target,
+                            actual: state.kpiCurrent,
+                            auditName: audit ? audit.name : '无（新手适应期）'
+                        });
+                    }
+                    saveGame();
+                    renderAll();
+                    if (state.kpiCurrent >= target) {
+                        if (state.quarter === 8 && !state.ipoAchieved) {
+                            state.ipoAchieved = true;
+                            careerData.ipoCount = (careerData.ipoCount || 0) + 1;
+                            saveCareerData();
+                            saveGame();
+                            openIpoVictoryModal(target);
+                        } else {
+                            openPolicyPickModal();
+                        }
+                    } else {
+                        openGameOverModal(target);
+                    }
+                }
+            }, 320);
+        }
+
+        /* =========================================================================
+         * 8. 弹窗系统（事件 / 制度3选1 / IPO上市 / 失败 / 同步 / 羁绊 / 图鉴）
+         * ========================================================================= */
+        function openModal(title, html, locked = false) {
+            modalLocked = locked;
+            document.getElementById('modal-title').textContent = title;
+            document.getElementById('modal-body').innerHTML = html;
+            const closeBtn = document.getElementById('modal-close-btn');
+            if (closeBtn) closeBtn.classList.toggle('hidden', locked);
+            const overlay = document.getElementById('modal-overlay');
+            overlay.classList.remove('hidden');
+            overlay.classList.add('flex');
+        }
+
+        function closeModal(force = false) {
+            if (modalLocked && !force) return;
+            modalLocked = false;
+            const overlay = document.getElementById('modal-overlay');
+            overlay.classList.add('hidden');
+            overlay.classList.remove('flex');
+            const closeBtn = document.getElementById('modal-close-btn');
+            if (closeBtn) closeBtn.classList.remove('hidden');
+            activeEvent = null;
+        }
+
+        function handleModalOverlayClick(e) {
+            if (e.target.id === 'modal-overlay' && !modalLocked) closeModal();
+        }
+
+        function openEventModal(ev) {
+            activeEvent = ev;
+            const choicesHtml = ev.choices.map((ch, idx) => {
+                const disabled = ch.cost > 0 && state.budget < ch.cost;
+                return `
+                    <button ${disabled ? 'disabled' : `onclick="chooseEventOption(${idx})"`}
+                        class="w-full text-left border rounded p-3 transition ${disabled ? 'bg-gray-50 border-gray-200 opacity-55 cursor-not-allowed' : 'bg-white border-gray-300 hover:border-[#217346] hover:bg-[#f0fdf4] cursor-pointer'}">
+                        <div class="font-bold text-gray-900 flex items-center justify-between gap-2">
+                            <span>${ch.label}</span>
+                            ${ch.cost > 0 ? `<span class="text-[11px] font-semibold ${disabled ? 'text-red-600' : 'text-amber-700'}">当前 ¥${state.budget}</span>` : '<span class="text-[11px] text-[#217346]">免费</span>'}
+                        </div>
+                        <div class="text-[11px] text-gray-600 mt-1">${ch.effectText}</div>
+                    </button>
+                `;
+            }).join('');
+
+            openModal(ev.title, `
+                <div class="bg-[#f8f9fa] border border-gray-200 rounded p-3 text-gray-700 leading-relaxed">${ev.desc}</div>
+                <div class="space-y-2">${choicesHtml}</div>
+            `, true);
+        }
+
+        function chooseEventOption(idx) {
+            if (!activeEvent) return;
+            const ch = activeEvent.choices[idx];
+            if (!ch) return;
+            if (ch.cost > 0 && state.budget < ch.cost) { showToast('招聘预算不足，请选择其他方案'); return; }
+            state.budget -= ch.cost || 0;
+            const msg = ch.apply();
+            syncCareerFromCurrentState();
+            closeModal(true);
+            saveGame();
+            renderAll();
+            showToast(msg);
+        }
+
+        function openPolicyPickModal() {
+            const avail = POLICIES_POOL.filter(p => !state.policies.includes(p.id));
+            const shuffled = [...avail].sort(() => Math.random() - 0.5).slice(0, 3);
+            const target = getQuarterTarget(state.quarter);
+
+            let bodyHtml = `
+                <div class="bg-[#f0fdf4] border border-emerald-300 rounded p-3 text-emerald-900">
+                    <div class="font-bold text-sm">🎉 恭喜通过 ${getQuarterLabel(state.quarter)} 季度考核！</div>
+                    <div class="text-[11px] mt-1 num-cell">最终 KPI：${formatNum(state.kpiCurrent)} / ${formatNum(target)} · 额外发放季末奖金 +¥4</div>
+                </div>
+            `;
+
+            if (shuffled.length > 0) {
+                bodyHtml += `<div class="text-[11px] text-gray-600">请签发 1 项永久生效的《公司红头文件》进入下一季度：</div>`;
+                bodyHtml += `<div class="space-y-2">` + shuffled.map(p => `
+                    <button onclick="chooseQuarterPolicy('${p.id}')"
+                        class="w-full text-left bg-white border border-gray-300 hover:border-[#217346] hover:bg-[#f0fdf4] rounded p-3 transition cursor-pointer">
+                        <div class="font-bold text-gray-900">${p.name}</div>
+                        <div class="text-[11px] text-gray-600 mt-1">${p.desc}</div>
+                    </button>
+                `).join('') + `</div>`;
+            } else {
+                bodyHtml += `
+                    <div class="text-xs text-gray-700">已集齐全部 18 项红头文件！可直接领取额外奖金 +¥8 进入下一季度。</div>
+                    <button onclick="chooseQuarterPolicy(null)" class="excel-btn excel-btn-primary w-full py-2 text-xs">领取 +¥8 并开启下一季度</button>
+                `;
+            }
+            openModal(`${getQuarterLabel(state.quarter)} 考核通过 · 制度颁布`, bodyHtml, true);
+        }
+
+        function chooseQuarterPolicy(policyId) {
+            if (policyId && !state.policies.includes(policyId)) state.policies.push(policyId);
+            else if (!policyId) state.budget += 8;
+
+            state.quarter += 1;
+            state.month = 1;
+            state.kpiCurrent = 0;
+            state.budget += 4;
+
+            const auditPool = AUDIT_MODIFIERS.filter(a => a.id !== state.auditId);
+            const nextAudit = auditPool[Math.floor(Math.random() * auditPool.length)];
+            state.auditId = nextAudit.id;
+
+            rollShopCandidates(true);
+            closeModal(true);
+            saveGame();
+            renderAll();
+            showToast(`已进入 ${getQuarterLabel(state.quarter)}！新审计：${nextAudit.name}`);
+        }
+
+        function openGameOverModal(target) {
+            openModal('季度 KPI 考核未达标 · 绩效复盘', `
+                <div class="bg-red-50 border border-red-200 rounded p-3 text-red-900">
+                    <div class="font-bold text-sm">本季度未完成 KPI 考核指标</div>
+                    <div class="text-[11px] mt-1 num-cell">${getQuarterLabel(state.quarter)} KPI：${formatNum(state.kpiCurrent)} / ${formatNum(target)}</div>
+                </div>
+                <div class="grid grid-cols-2 gap-2 text-xs num-cell">
+                    <div class="bg-gray-50 border border-gray-200 rounded p-2">
+                        <div class="text-[10px] text-gray-500">最高抵达周期</div>
+                        <div class="font-bold text-gray-900">${getQuarterLabel(state.quarter)} · 第 ${state.month} 月</div>
+                    </div>
+                    <div class="bg-gray-50 border border-gray-200 rounded p-2">
+                        <div class="text-[10px] text-gray-500">历史单月最高产出</div>
+                        <div class="font-bold text-[#185c37]">${formatNum(state.bestMonthOutput || 0)}</div>
+                    </div>
+                    <div class="bg-gray-50 border border-gray-200 rounded p-2">
+                        <div class="text-[10px] text-gray-500">累计创造 KPI</div>
+                        <div class="font-bold text-gray-900">${formatNum(state.totalKpiAllTime || 0)}</div>
+                    </div>
+                    <div class="bg-gray-50 border border-gray-200 rounded p-2">
+                        <div class="text-[10px] text-gray-500">已颁布红头文件</div>
+                        <div class="font-bold text-gray-900">${state.policies.length} / ${POLICIES_POOL.length}</div>
+                    </div>
+                </div>
+                <div class="flex gap-2">
+                    <button onclick="resetFullGame()" class="excel-btn excel-btn-primary flex-1 py-2 text-xs">重开新报表（保留当前考核强度）</button>
+                </div>
+            `, true);
+        }
+
+        function openIpoVictoryModal(target) {
+            const topUnits = getAllBoardUnits()
+                .map(x => ({ ...x, cell: lastEvalData.cells[x.r][x.c] }))
+                .filter(x => x.cell)
+                .sort((a, b) => b.cell.final - a.cell.final)
+                .slice(0, 3);
+            const mvpHtml = topUnits.map((x, idx) => `
+                <div class="flex items-center justify-between py-1 border-b border-gray-100 last:border-b-0">
+                    <span>#${idx + 1} <b>${x.cell.tpl.name}</b> ${getStarText(x.u.star)} (${COL_LETTERS[x.c]}${x.r + 1})</span>
+                    <span class="font-bold text-[#185c37] num-cell">+${formatNum(x.cell.final)}</span>
+                </div>
+            `).join('');
+
+            openModal('首次公开发行股票（IPO）敲钟上市核准书', `
+                <div class="bg-[#f0fdf4] border-2 border-[#217346] rounded p-3.5 text-emerald-950">
+                    <div class="text-[10px] tracking-widest text-[#217346] font-bold">STOCK EXCHANGE LISTING APPROVAL · 2027 Q4</div>
+                    <div class="text-base font-extrabold mt-1">🔔 恭喜完成 2 年 8 季度大考，部门成功 IPO 敲钟上市！</div>
+                    <div class="text-[11px] text-emerald-800 mt-1 num-cell">Q8 最终业绩：${formatNum(state.kpiCurrent)} / ${formatNum(target)} · 累计生涯上市次数：${careerData.ipoCount}</div>
+                </div>
+                <div class="grid grid-cols-2 sm:grid-cols-4 gap-2 num-cell text-center">
+                    <div class="bg-gray-50 border border-gray-200 rounded p-2">
+                        <div class="text-[10px] text-gray-500">累计创造 KPI</div>
+                        <div class="font-bold text-gray-900">${formatNum(state.totalKpiAllTime || 0)}</div>
+                    </div>
+                    <div class="bg-gray-50 border border-gray-200 rounded p-2">
+                        <div class="text-[10px] text-gray-500">单月人效峰值</div>
+                        <div class="font-bold text-[#185c37]">${formatNum(state.bestMonthOutput || 0)}</div>
+                    </div>
+                    <div class="bg-gray-50 border border-gray-200 rounded p-2">
+                        <div class="text-[10px] text-gray-500">颁布红头文件</div>
+                        <div class="font-bold text-gray-900">${state.policies.length} / ${POLICIES_POOL.length}</div>
+                    </div>
+                    <div class="bg-gray-50 border border-gray-200 rounded p-2">
+                        <div class="text-[10px] text-gray-500">考核强度</div>
+                        <div class="font-bold text-amber-700">${state.difficultyMult || 1}×</div>
+                    </div>
+                </div>
+                <div class="bg-white border border-gray-200 rounded p-2.5">
+                    <div class="text-[11px] font-bold text-gray-700 mb-1">招股说明书 · 核心创收功臣 Top 3</div>
+                    <div class="text-[11px]">${mvpHtml || '暂无在岗员工'}</div>
+                </div>
+                <div class="flex flex-col sm:flex-row gap-2 pt-1">
+                    <button onclick="openPolicyPickModal()" class="excel-btn excel-btn-primary flex-1 py-2 text-xs">🔔 敲钟上市！继续进入 Q9+ 无尽模式</button>
+                    <button onclick="resetFullGame()" class="excel-btn py-2 px-4 text-xs">功成身退，新开一局</button>
+                </div>
+            `, true);
+        }
+
+        function encodeStateToBase64(obj) {
+            const bytes = new TextEncoder().encode(JSON.stringify(obj));
+            let binary = '';
+            bytes.forEach(b => { binary += String.fromCharCode(b); });
+            return btoa(binary);
+        }
+
+        function decodeBase64ToState(str) {
+            const binary = atob(str.trim().replace(/\s+/g, ''));
+            const bytes = Uint8Array.from(binary, ch => ch.charCodeAt(0));
+            return JSON.parse(new TextDecoder().decode(bytes));
+        }
+
+        function openSaveSyncModal() {
+            const code = encodeStateToBase64(state);
+            openModal('工作簿数据校验码（跨设备存档导入 / 导出）', `
+                <div class="text-[11px] text-gray-600 leading-relaxed">
+                    下班前可复制下方“数据校验码”发给自己，回家或在另一台电脑粘贴即可无缝接续摸鱼进度。
+                </div>
+                <div class="space-y-1.5">
+                    <div class="flex items-center justify-between">
+                        <span class="font-bold text-gray-800">当前工作簿校验码（导出）</span>
+                        <button onclick="copyExportCode()" class="excel-btn excel-btn-primary text-[11px] py-0.5">一键复制校验码</button>
+                    </div>
+                    <textarea id="ui-export-code" readonly rows="3" class="w-full border border-gray-300 rounded p-2 text-[10px] num-cell bg-gray-50 text-gray-700 outline-none select-all">${code}</textarea>
+                </div>
+                <div class="space-y-1.5 pt-2 border-t border-gray-200">
+                    <div class="font-bold text-gray-800">导入外部校验码（覆盖当前进度）</div>
+                    <textarea id="ui-import-code" rows="3" placeholder="在此粘贴之前导出的 Base64 数据校验码..." class="w-full border border-gray-300 rounded p-2 text-[10px] num-cell bg-white text-gray-800 outline-none focus:border-[#217346]"></textarea>
+                    <div class="flex justify-end gap-2">
+                        <button onclick="closeModal()" class="excel-btn text-[11px]">取消</button>
+                        <button onclick="importSaveCode()" class="excel-btn excel-btn-primary text-[11px]">校验并恢复工作簿</button>
+                    </div>
+                </div>
+            `, false);
+        }
+
+        function copyExportCode() {
+            const ta = document.getElementById('ui-export-code');
+            if (!ta) return;
+            ta.focus();
+            ta.select();
+            try {
+                const ok = document.execCommand('copy');
+                showToast(ok ? '数据校验码已复制到剪贴板！' : '请手动全选文本框内容复制');
+            } catch (e) {
+                showToast('请手动全选文本框内容复制');
+            }
+        }
+
+        function importSaveCode() {
+            const ta = document.getElementById('ui-import-code');
+            if (!ta || !ta.value.trim()) { showToast('请先粘贴有效的 Base64 数据校验码'); return; }
+            try {
+                const sanitized = sanitizeLoadedState(decodeBase64ToState(ta.value));
+                if (!sanitized) { showToast('校验码格式无效或已损坏，无法恢复'); return; }
+                state = sanitized;
+                if (state.shop.length < 4 || state.shop.some(x => !x)) rollShopCandidates(true);
+                selectedSlot = null;
+                clearUndoStack();
+                syncCareerFromCurrentState();
+                saveGame();
+                closeModal(true);
+                renderAll();
+                showToast(`已成功恢复工作簿：${getQuarterLabel(state.quarter)} · 第 ${state.month}/3 月`);
+            } catch (e) {
+                showToast('校验码解码失败，请确认复制完整无缺失');
+            }
+        }
+
+        function openSynergyModal() {
+            const counts = lastEvalData ? lastEvalData.counts : countFactions(state.grid);
+            const html = Object.entries(SYNERGY_DEFS).map(([fKey, def]) => {
+                const cur = counts[fKey] || 0;
+                const fMeta = FACTIONS[fKey];
+                const tiersHtml = def.tiers.map(t => `
+                    <div class="flex items-start gap-2 py-1 px-2 rounded ${cur >= t.need ? 'bg-emerald-50 text-emerald-900 font-semibold' : 'text-gray-500'}">
+                        <span class="num-cell shrink-0">[${t.need}人 · ${t.tag}]</span>
+                        <span>${t.desc}</span>
+                    </div>
+                `).join('');
+                return `
+                    <div class="border border-gray-200 rounded p-2.5 bg-white">
+                        <div class="flex items-center justify-between mb-1.5">
+                            <div class="flex items-center gap-2">
+                                <span class="px-1.5 py-0.5 rounded font-bold ${fMeta.cls}">${fMeta.label}</span>
+                                <span class="font-bold text-gray-900">${def.name}</span>
+                            </div>
+                            <span class="text-[11px] font-semibold num-cell text-[#185c37]">当前在岗：${cur} 人</span>
+                        </div>
+                        <div class="space-y-1 text-[11px]">${tiersHtml}</div>
+                    </div>
+                `;
+            }).join('');
+            openModal('部门编制流派羁绊一览（在岗人数触发）', `<div class="space-y-2">${html}</div>`, false);
+        }
+
+        function openPolicyModal() {
+            const html = POLICIES_POOL.map(p => {
+                const owned = hasPolicy(p.id);
+                return `
+                    <div class="border rounded p-2.5 flex items-start justify-between gap-2 ${owned ? 'bg-emerald-50/70 border-emerald-300' : 'bg-gray-50 border-gray-200 opacity-75'}">
+                        <div>
+                            <div class="font-bold text-gray-900">${p.name}</div>
+                            <div class="text-[11px] text-gray-600 mt-0.5">${p.desc}</div>
+                        </div>
+                        <span class="text-[10px] px-1.5 py-0.5 rounded shrink-0 font-semibold ${owned ? 'bg-emerald-600 text-white' : 'bg-gray-200 text-gray-600'}">
+                            ${owned ? '生效中' : '未颁布'}
+                        </span>
+                    </div>
+                `;
+            }).join('');
+            openModal(`《公司红头文件》全集 (${state.policies.length} / ${POLICIES_POOL.length})`, `<div class="space-y-2">${html}</div>`, false);
+        }
+
+        function openGuideModal(filterFaction = 'all') {
+            const tabs = [
+                { key: 'all', label: `全部 (${EMPLOYEE_POOL.length})` },
+                ...Object.entries(FACTIONS).map(([k, v]) => ({ key: k, label: `${v.label} (${EMPLOYEE_POOL.filter(e => e.faction === k).length})` }))
+            ];
+            const tabsHtml = tabs.map(t => `
+                <button onclick="openGuideModal('${t.key}')"
+                    class="px-2 py-1 rounded text-[11px] border transition ${filterFaction === t.key ? 'bg-[#217346] text-white border-[#185c37] font-semibold' : 'bg-white text-gray-700 border-gray-300 hover:bg-gray-100'}">
+                    ${t.label}
+                </button>
+            `).join('');
+
+            const list = filterFaction === 'all' ? EMPLOYEE_POOL : EMPLOYEE_POOL.filter(e => e.faction === filterFaction);
+            const cardsHtml = list.map(e => `
+                <div class="border border-gray-200 rounded-sm p-2 bg-white rarity-${e.rarity}">
+                    <div class="flex items-center justify-between gap-1">
+                        <span class="font-bold text-gray-900">${e.name}</span>
+                        <div class="flex items-center gap-1">
+                            <span class="text-[10px] px-1 rounded ${FACTIONS[e.faction].cls}">${FACTIONS[e.faction].label}</span>
+                            <span class="text-[10px] text-amber-700 font-semibold num-cell">¥${e.cost}</span>
+                        </div>
+                    </div>
+                    <div class="text-[10px] text-gray-500 num-cell mt-0.5">基础产出: ${e.base} · 稀有度: ${'★'.repeat(e.rarity)}</div>
+                    <div class="text-[11px] text-gray-700 mt-1 leading-snug">${e.desc}</div>
+                </div>
+            `).join('');
+
+            openModal('公司全员编制图鉴 (48 名员工)', `
+                <div class="flex flex-wrap gap-1.5 pb-2 border-b border-gray-200">${tabsHtml}</div>
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">${cardsHtml}</div>
+            `, false);
+        }
+
+        /* =========================================================================
+         * 9. 视图渲染系统（Sheet1 / Sheet2 / Sheet3）
+         * ========================================================================= */
+        function renderAll() {
+            lastEvalData = evaluateGrid(state.grid);
+            renderHeaderAndRibbon();
+            renderAuditBanner();
+            renderBoard();
+            renderBench();
+            renderPoliciesAndSynergies();
+            renderShop();
+            renderSelectionAndInspector();
+            updateUndoButton();
+            if (activeSheet === 2) renderSheet2();
+            if (activeSheet === 3) renderSheet3();
+        }
+
+        function switchSheet(sheetNum) {
+            activeSheet = sheetNum;
+            for (let i = 1; i <= 3; i++) {
+                const view = document.getElementById(`sheet-${i}-view`);
+                const tab = document.getElementById(`tab-sheet-${i}`);
+                const active = i === sheetNum;
+                if (view) {
+                    view.classList.toggle('hidden', !active);
+                    if (i === 1) view.classList.toggle('flex', active);
+                }
+                if (tab) {
+                    tab.className = active
+                        ? 'bg-white border border-b-0 border-gray-300 px-3 py-0.5 font-semibold text-[#217346] rounded-t-sm cursor-pointer'
+                        : 'px-2.5 py-0.5 text-gray-500 hover:text-gray-800 hover:bg-gray-200/70 rounded-t-sm cursor-pointer transition';
+                }
+            }
+            if (sheetNum === 2) renderSheet2();
+            if (sheetNum === 3) renderSheet3();
+        }
+
+        function focusGridUnitFromSheet(r, c) {
+            selectedSlot = { zone: 'grid', r, c };
+            switchSheet(1);
+            renderSelectionAndInspector();
+            showToast(`已定位至工位 ${COL_LETTERS[c]}${r + 1}`);
+        }
+
+        function renderHeaderAndRibbon() {
+            const target = getQuarterTarget(state.quarter);
+            const pct = Math.min(100, Math.round((state.kpiCurrent / Math.max(1, target)) * 100));
+
+            document.getElementById('ui-period').textContent = `${getQuarterLabel(state.quarter)} · 第 ${state.month}/3 月`;
+            document.getElementById('ui-kpi-text').textContent = `${formatNum(state.kpiCurrent)} / ${formatNum(target)} (${pct}%)`;
+            const bar = document.getElementById('ui-kpi-bar');
+            bar.style.width = `${pct}%`;
+            bar.className = `h-full transition-all duration-300 ${pct >= 100 ? 'bg-emerald-500' : 'bg-[#217346]'}`;
+
+            document.getElementById('ui-month-output').textContent = `+${formatNum(lastEvalData.total)}`;
+            document.getElementById('ui-budget').textContent = `¥${state.budget}`;
+            document.getElementById('ui-headcount').textContent = `${lastEvalData.unitCount} / ${ROWS * COLS}`;
+            document.getElementById('ui-global-mult').textContent = `全局 ×${formatMult(lastEvalData.globalMult)}`;
+            document.getElementById('ui-difficulty-select').value = String(state.difficultyMult || 1);
+
+            const ipoBadge = document.getElementById('ui-ipo-badge');
+            if (ipoBadge) ipoBadge.classList.toggle('hidden', !state.ipoAchieved);
+
+            const rerollBtn = document.getElementById('btn-reroll');
+            if (rerollBtn) rerollBtn.textContent = `刷新简历 (¥${getEffectiveRerollCost()})`;
+        }
+
+        function renderAuditBanner() {
+            const el = document.getElementById('ui-audit-banner');
+            if (!el) return;
+            const audit = getActiveAudit();
+            const gain = lastEvalData ? lastEvalData.monthlyBudgetGain : 7;
+            if (!audit) {
+                el.innerHTML = `
+                    <div class="flex items-center gap-2">
+                        <span class="px-1.5 py-0.5 rounded bg-emerald-100 text-emerald-800 font-semibold text-[10px]">新手适应期</span>
+                        <span class="text-gray-700">本季度暂无特别审计要求（自 <b>2026 Q2</b> 起每季度将附加 1 条《季度审计特别要求》）</span>
+                    </div>
+                    <span class="text-[11px] text-gray-500 num-cell">预计下月预算 +¥${gain}</span>
+                `;
+                return;
+            }
+            el.innerHTML = `
+                <div class="flex items-center gap-2 flex-wrap">
+                    <span class="px-1.5 py-0.5 rounded bg-amber-100 text-amber-900 border border-amber-300 font-bold text-[10px]">${audit.badge}</span>
+                    <span class="font-bold text-gray-900">${audit.name}</span>
+                    <span class="text-gray-600">${audit.desc}</span>
+                </div>
+                <span class="text-[11px] text-gray-500 num-cell shrink-0">预计下月预算 +¥${gain}</span>
+            `;
+        }
+
+        function renderBoard() {
+            const tbody = document.getElementById('ui-board-body');
+            if (!tbody || !lastEvalData) return;
+            let html = '';
+            for (let r = 0; r < ROWS; r++) {
+                html += `<tr><td class="bg-[#f3f2f1] border-r border-b border-gray-300 text-center text-[11px] font-semibold text-gray-600 num-cell">${r + 1}</td>`;
+                for (let c = 0; c < COLS; c++) {
+                    const u = state.grid[r][c];
+                    const cell = lastEvalData.cells[r][c];
+                    const isSel = selectedSlot && selectedSlot.zone === 'grid' && selectedSlot.r === r && selectedSlot.c === c;
+                    const debuffed = cell && cell.actualPressure > 0;
+                    const rarityCls = u ? `rarity-${getTemplate(u.id).rarity}` : '';
+
+                    let inner = `<div class="h-[82px] flex flex-col items-center justify-center text-[10px] text-gray-300">空工位 ${COL_LETTERS[c]}${r + 1}</div>`;
+                    if (u && cell) {
+                        const fMeta = FACTIONS[cell.tpl.faction];
+                        const multBadge = cell.mult !== 1 ? `<span class="text-[10px] font-semibold ${cell.mult > 1 ? 'text-[#185c37]' : 'text-red-600'} num-cell">×${formatMult(cell.mult)}</span>` : '';
+                        const pressBadge = cell.actualPressure > 0 ? `<span class="text-[9px] px-1 rounded bg-red-100 text-red-700 font-semibold num-cell">-${cell.actualPressure}</span>` : '';
+                        inner = `
+                            <div class="h-[82px] p-1.5 flex flex-col justify-between cursor-grab active:cursor-grabbing">
+                                <div class="flex items-center justify-between gap-1">
+                                    <span class="text-[11px] font-bold text-gray-900 truncate" title="${cell.tpl.name}">${cell.tpl.name}</span>
+                                    <span class="text-[10px] text-purple-700 font-bold shrink-0">${getStarText(u.star)}</span>
+                                </div>
+                                <div class="flex items-center justify-between gap-1">
+                                    <span class="text-[9px] px-1 py-0.5 rounded ${fMeta.cls}">${fMeta.label}</span>
+                                    <div class="flex items-center gap-1">${pressBadge}${multBadge}</div>
+                                </div>
+                                <div class="flex items-end justify-between border-t border-gray-100 pt-0.5">
+                                    <span class="text-[9px] text-gray-400 truncate max-w-[60%]" title="${cell.tpl.short}">${cell.tpl.short}</span>
+                                    <span class="text-xs font-extrabold text-[#185c37] num-cell">+${formatNum(cell.final)}</span>
+                                </div>
+                            </div>
+                        `;
+                    }
+
+                    html += `
+                        <td class="grid-cell p-0 align-top ${rarityCls} ${isSel ? 'selected' : ''} ${debuffed ? 'debuffed' : ''}"
+                            data-grid-slot="${r},${c}"
+                            draggable="${u ? 'true' : 'false'}"
+                            onclick="onSlotClick('grid', ${r}, ${c})"
+                            onmouseenter="onSlotHoverEnter('grid', ${r}, ${c})"
+                            onmouseleave="onSlotHoverLeave()"
+                            ondragstart="onSlotDragStart(event, 'grid', ${r}, ${c})"
+                            ondragover="onSlotDragOver(event, 'grid', ${r}, ${c})"
+                            ondragleave="onSlotDragLeave('grid', ${r}, ${c})"
+                            ondrop="onSlotDrop(event, 'grid', ${r}, ${c})">
+                            ${inner}
+                        </td>
+                    `;
+                }
+                html += `</tr>`;
+            }
+            tbody.innerHTML = html;
+        }
+
+        function renderBench() {
+            const row = document.getElementById('ui-bench-row');
+            const cntEl = document.getElementById('ui-bench-count');
+            if (!row) return;
+            if (cntEl) cntEl.textContent = `${state.bench.filter(Boolean).length} / ${BENCH_SIZE}`;
+
+            row.innerHTML = state.bench.map((u, i) => {
+                const isSel = selectedSlot && selectedSlot.zone === 'bench' && selectedSlot.i === i;
+                if (!u) {
+                    return `
+                        <div class="bench-slot rounded-sm p-2 h-[60px] flex items-center justify-center text-[11px] text-gray-400 cursor-pointer ${isSel ? 'selected' : ''}"
+                            data-bench-slot="${i}"
+                            onclick="onSlotClick('bench', ${i})"
+                            onmouseenter="onSlotHoverEnter('bench', ${i})"
+                            onmouseleave="onSlotHoverLeave()"
+                            ondragover="onSlotDragOver(event, 'bench', ${i})"
+                            ondragleave="onSlotDragLeave('bench', ${i})"
+                            ondrop="onSlotDrop(event, 'bench', ${i})">
+                            茶水间空位 ${i + 1}
+                        </div>
+                    `;
+                }
+                const tpl = getTemplate(u.id);
+                const fMeta = FACTIONS[tpl.faction];
+                return `
+                    <div class="bench-slot rounded-sm p-1.5 h-[60px] flex flex-col justify-between cursor-grab active:cursor-grabbing rarity-${tpl.rarity} ${isSel ? 'selected' : ''}"
+                        data-bench-slot="${i}"
+                        draggable="true"
+                        onclick="onSlotClick('bench', ${i})"
+                        onmouseenter="onSlotHoverEnter('bench', ${i})"
+                        onmouseleave="onSlotHoverLeave()"
+                        ondragstart="onSlotDragStart(event, 'bench', ${i})"
+                        ondragover="onSlotDragOver(event, 'bench', ${i})"
+                        ondragleave="onSlotDragLeave('bench', ${i})"
+                        ondrop="onSlotDrop(event, 'bench', ${i})">
+                        <div class="flex items-center justify-between gap-1">
+                            <span class="text-[11px] font-bold text-gray-900 truncate">${tpl.name}</span>
+                            <span class="text-[10px] text-purple-700 font-bold shrink-0">${getStarText(u.star)}</span>
+                        </div>
+                        <div class="flex items-center justify-between gap-1">
+                            <span class="text-[9px] px-1 rounded ${fMeta.cls}">${fMeta.label}</span>
+                            <span class="text-[10px] text-gray-500 truncate">基数 ${Math.round(tpl.base * starBaseMult(u.star) + (u.growth || 0))}</span>
+                        </div>
+                    </div>
+                `;
+            }).join('');
+        }
+
+        function renderPoliciesAndSynergies() {
+            const pCount = document.getElementById('ui-policy-count');
+            const pList = document.getElementById('ui-policies-list');
+            if (pCount) pCount.textContent = `${state.policies.length} 项`;
+            if (pList) {
+                if (state.policies.length === 0) {
+                    pList.innerHTML = `<span class="text-gray-400">暂无生效制度（通过季度 KPI 大考后颁布）</span>`;
+                } else {
+                    pList.innerHTML = state.policies.map(pid => {
+                        const p = POLICIES_POOL.find(x => x.id === pid);
+                        return p ? `<div class="bg-[#f0fdf4] border border-emerald-200 rounded px-2 py-1 text-gray-800"><b class="text-[#185c37]">${p.name}</b>：${p.desc}</div>` : '';
+                    }).join('');
+                }
+            }
+
+            const fSum = document.getElementById('ui-faction-summary');
+            if (fSum && lastEvalData) {
+                fSum.innerHTML = Object.entries(FACTIONS).map(([fKey, fMeta]) => {
+                    const cnt = lastEvalData.counts[fKey] || 0;
+                    const tier = lastEvalData.tiers[fKey] || 0;
+                    const nextNeed = cnt < 3 ? 3 : cnt < 5 ? 5 : 8;
+                    const tierTag = tier > 0 ? ['', 'Ⅰ', 'Ⅱ', 'Ⅲ'][tier] : '';
+                    const activeBtnCls = tier > 0 ? fMeta.cls + ' border-current font-bold' : 'bg-gray-50 text-gray-500 border-gray-200 hover:bg-gray-100';
+                    return `
+                        <button onclick="openSynergyModal()" class="px-2 py-1 rounded border text-[11px] flex items-center gap-1 transition cursor-pointer ${activeBtnCls}">
+                            <span>${fMeta.label}</span>
+                            <span class="num-cell">${cnt}/${nextNeed}</span>
+                            ${tierTag ? `<span class="text-[10px]">${tierTag}</span>` : ''}
+                        </button>
+                    `;
+                }).join('');
+            }
+        }
+
+        function renderShop() {
+            const list = document.getElementById('ui-shop-list');
+            if (!list) return;
+            const shopItems = Array.isArray(state.shop) ? state.shop : [];
+            list.innerHTML = shopItems.map((item, idx) => {
+                if (!item || item.bought) {
+                    return `<div class="border border-dashed border-gray-300 rounded-sm p-3 text-center text-[11px] text-gray-400 bg-white/60">该候选人已入职（点击“刷新简历”或下月补充）</div>`;
+                }
+                const tpl = getTemplate(item.id);
+                const fMeta = FACTIONS[tpl.faction];
+                const canAfford = state.budget >= tpl.cost;
+                const copies1 = countOwnedCopies(tpl.id, 1);
+                const mergeHint = copies1 >= 2
+                    ? `<span class="text-[10px] px-1.5 py-0.5 rounded bg-purple-100 text-purple-800 font-bold">可 3 合 1 晋升！</span>`
+                    : copies1 === 1 ? `<span class="text-[10px] px-1 py-0.5 rounded bg-blue-50 text-blue-700">已有 1 张</span>` : '';
+                return `
+                    <div class="bg-white border ${item.locked ? 'border-amber-400 bg-amber-50/30' : 'border-gray-300'} rounded-sm p-2.5 rarity-${tpl.rarity} shadow-sm">
+                        <div class="flex items-start justify-between gap-2">
+                            <div class="min-w-0">
+                                <div class="flex items-center gap-1.5 flex-wrap">
+                                    <span class="text-xs font-bold text-gray-900">${tpl.name}</span>
+                                    <span class="text-[10px] px-1 rounded ${fMeta.cls}">${fMeta.label}</span>
+                                    ${mergeHint}
+                                </div>
+                                <div class="text-[10px] text-gray-500 num-cell mt-0.5">基础产出 ${tpl.base} · 稀有度 ${'★'.repeat(tpl.rarity)}</div>
+                            </div>
+                            <div class="flex items-center gap-1 shrink-0">
+                                <button onclick="toggleLockShopItem(${idx})" title="锁定后刷新和跨月不替换"
+                                    class="excel-btn px-1.5 py-0.5 text-[10px] ${item.locked ? 'bg-amber-100 border-amber-400 text-amber-900 font-semibold' : ''}">
+                                    ${item.locked ? '已锁定' : '锁定'}
+                                </button>
+                                <button onclick="buyShopItem(${idx})" ${canAfford ? '' : 'disabled'}
+                                    class="excel-btn excel-btn-primary px-2 py-0.5 text-[11px] num-cell">
+                                    录用 ¥${tpl.cost}
+                                </button>
+                            </div>
+                        </div>
+                        <div class="text-[11px] text-gray-600 mt-1.5 leading-snug">${tpl.desc}</div>
+                    </div>
+                `;
+            }).join('');
+        }
+
+        function renderSelectionAndInspector() {
+            document.querySelectorAll('.grid-cell.selected, .bench-slot.selected').forEach(el => el.classList.remove('selected'));
+            const selEl = getSlotEl(selectedSlot);
+            if (selEl) selEl.classList.add('selected');
+
+            const fireBtn = document.getElementById('btn-fire');
+            const inspector = document.getElementById('ui-inspector-content');
+            const u = getSlotUnit(selectedSlot);
+
+            if (fireBtn) {
+                if (u) {
+                    const tpl = getTemplate(u.id);
+                    const invested = tpl.cost * (u.star === 1 ? 1 : u.star === 2 ? 2 : 4);
+                    const refund = Math.max(1, Math.ceil(invested * (state.auditId === 'audit_cost_cut' ? 1.0 : 0.65)));
+                    fireBtn.classList.remove('hidden');
+                    fireBtn.textContent = `优化员工 (+¥${refund})`;
+                } else {
+                    fireBtn.classList.add('hidden');
+                }
+            }
+
+            applyLinkHighlights(selectedSlot);
+            updateFormulaBarForSlot(selectedSlot);
+
+            if (!inspector) return;
+            if (!selectedSlot || !u) {
+                inspector.innerHTML = '点击或拖动任意工位/茶水间员工查看详情、双向联动高亮与公式拆解。';
+                return;
+            }
+            const tpl = getTemplate(u.id);
+            const fMeta = FACTIONS[tpl.faction];
+            if (selectedSlot.zone === 'bench') {
+                inspector.innerHTML = `
+                    <div class="flex items-center justify-between mb-1">
+                        <span class="font-bold text-gray-900">${tpl.name} <span class="text-purple-700">${getStarText(u.star)}</span></span>
+                        <span class="text-[10px] px-1 rounded ${fMeta.cls}">${fMeta.label} · 待岗中</span>
+                    </div>
+                    <div class="text-gray-600 mb-1">${tpl.desc}</div>
+                    <div class="text-[10px] text-gray-400">拖入上方工位即可激活产出与联动。</div>
+                `;
+                return;
+            }
+            const cell = lastEvalData ? lastEvalData.cells[selectedSlot.r][selectedSlot.c] : null;
+            inspector.innerHTML = `
+                <div class="flex items-center justify-between mb-1">
+                    <span class="font-bold text-gray-900">${tpl.name} <span class="text-purple-700">${getStarText(u.star)}</span> (${getSlotLabel(selectedSlot)})</span>
+                    <span class="font-bold text-[#185c37] num-cell">本月 +${cell ? formatNum(cell.final) : 0}</span>
+                </div>
+                <div class="text-gray-600 mb-1">${tpl.desc}</div>
+                <div class="bg-gray-50 border border-gray-200 rounded p-1.5 text-[10px] text-gray-700 num-cell break-words">
+                    ${cell ? cell.logs.join(' → ') : ''}
+                </div>
+            `;
+        }
+
+        function renderSheet2() {
+            const container = document.getElementById('sheet-2-content');
+            if (!container || !lastEvalData) return;
+
+            const boardCells = getAllBoardUnits().map(x => lastEvalData.cells[x.r][x.c]).filter(Boolean);
+            const sumFinal = Math.max(1, lastEvalData.sumCellFinals);
+
+            const factionRows = Object.entries(FACTIONS).map(([fKey, fMeta]) => {
+                const units = boardCells.filter(c => c.tpl.faction === fKey);
+                const subSum = units.reduce((acc, c) => acc + c.final, 0);
+                const share = Math.round((subSum / sumFinal) * 100);
+                const tier = lastEvalData.tiers[fKey] || 0;
+                const tierText = tier > 0 ? `${SYNERGY_DEFS[fKey].name} ${['', 'Ⅰ', 'Ⅱ', 'Ⅲ'][tier]}` : '未激活';
+                return `
+                    <tr class="border-t border-gray-200 hover:bg-gray-50">
+                        <td class="p-2"><span class="px-1.5 py-0.5 rounded font-semibold ${fMeta.cls}">${fMeta.label}</span></td>
+                        <td class="p-2 text-right num-cell">${units.length} 人</td>
+                        <td class="p-2 text-right font-bold text-[#185c37] num-cell">+${formatNum(subSum)}</td>
+                        <td class="p-2 w-44">
+                            <div class="flex items-center gap-2">
+                                <div class="flex-1 h-2 bg-gray-200 rounded-full overflow-hidden"><div class="h-full bg-[#217346]" style="width: ${share}%;"></div></div>
+                                <span class="w-9 text-right num-cell text-gray-600">${share}%</span>
+                            </div>
+                        </td>
+                        <td class="p-2 text-gray-600">${tierText}</td>
+                    </tr>
+                `;
+            }).join('');
+
+            const top5 = [...boardCells].sort((a, b) => b.final - a.final).slice(0, 5);
+            const top5Rows = top5.length > 0 ? top5.map((c, idx) => `
+                <tr class="border-t border-gray-200 hover:bg-gray-50">
+                    <td class="p-2 font-bold text-gray-500 num-cell">#${idx + 1}</td>
+                    <td class="p-2 font-semibold text-gray-900">${c.tpl.name} <span class="text-purple-700">${getStarText(c.u.star)}</span></td>
+                    <td class="p-2 num-cell text-gray-600">${COL_LETTERS[c.c]}${c.r + 1}</td>
+                    <td class="p-2 text-right font-bold text-[#185c37] num-cell">+${formatNum(c.final)}</td>
+                    <td class="p-2 text-right num-cell text-gray-600">${Math.round((c.final / sumFinal) * 100)}%</td>
+                    <td class="p-2 text-right"><button onclick="focusGridUnitFromSheet(${c.r}, ${c.c})" class="text-[#217346] hover:underline">定位</button></td>
+                </tr>
+            `).join('') : `<tr><td colspan="6" class="p-4 text-center text-gray-400">暂无在岗员工数据</td></tr>`;
+
+            const history = Array.isArray(state.quarterHistory) ? state.quarterHistory : [];
+            const curTarget = getQuarterTarget(state.quarter);
+            const histRows = [
+                ...history.map(h => `
+                    <tr class="border-t border-gray-200">
+                        <td class="p-2 font-semibold num-cell">${h.label}</td>
+                        <td class="p-2 text-gray-600">${h.auditName}</td>
+                        <td class="p-2 text-right num-cell">${formatNum(h.target)}</td>
+                        <td class="p-2 text-right font-bold text-[#185c37] num-cell">${formatNum(h.actual)}</td>
+                        <td class="p-2 text-right num-cell"><span class="px-1.5 py-0.5 rounded bg-emerald-100 text-emerald-800 font-semibold">${Math.round((h.actual / Math.max(1, h.target)) * 100)}% 达标</span></td>
+                    </tr>
+                `),
+                `<tr class="border-t border-gray-200 bg-amber-50/60">
+                    <td class="p-2 font-semibold num-cell">${getQuarterLabel(state.quarter)} (进行中)</td>
+                    <td class="p-2 text-amber-900">${getActiveAudit() ? getActiveAudit().name : '无（新手适应期）'}</td>
+                    <td class="p-2 text-right num-cell">${formatNum(curTarget)}</td>
+                    <td class="p-2 text-right font-bold text-gray-800 num-cell">${formatNum(state.kpiCurrent)}</td>
+                    <td class="p-2 text-right num-cell text-amber-800">${Math.round((state.kpiCurrent / Math.max(1, curTarget)) * 100)}% · 第${state.month}/3月</td>
+                </tr>`
+            ].join('');
+
+            container.innerHTML = `
+                <div class="grid grid-cols-2 sm:grid-cols-4 gap-2.5 num-cell">
+                    <div class="bg-white border border-gray-300 rounded-sm p-2.5">
+                        <div class="text-[10px] text-gray-500">累计创造 KPI</div>
+                        <div class="text-base font-bold text-gray-900 mt-0.5">${formatNum(state.totalKpiAllTime || 0)}</div>
+                    </div>
+                    <div class="bg-white border border-gray-300 rounded-sm p-2.5">
+                        <div class="text-[10px] text-gray-500">本局单月人效峰值</div>
+                        <div class="text-base font-bold text-[#185c37] mt-0.5">${formatNum(state.bestMonthOutput || 0)}</div>
+                    </div>
+                    <div class="bg-white border border-gray-300 rounded-sm p-2.5">
+                        <div class="text-[10px] text-gray-500">当前全局总乘区</div>
+                        <div class="text-base font-bold text-amber-700 mt-0.5">×${formatMult(lastEvalData.globalMult)}</div>
+                        <div class="text-[10px] text-gray-400 truncate mt-0.5">${lastEvalData.globalLogs.join(' · ') || '无额外全局加成'}</div>
+                    </div>
+                    <div class="bg-white border border-gray-300 rounded-sm p-2.5">
+                        <div class="text-[10px] text-gray-500">IPO 敲钟进度 (目标 Q8)</div>
+                        <div class="text-base font-bold ${state.ipoAchieved ? 'text-amber-600' : 'text-gray-900'} mt-0.5">${state.ipoAchieved ? '已上市 (无尽中)' : `已过 ${history.length} / 8 季`}</div>
+                    </div>
+                </div>
+                <div class="grid grid-cols-1 lg:grid-cols-2 gap-3">
+                    <div class="bg-white border border-gray-300 rounded-sm overflow-hidden">
+                        <div class="bg-[#f3f2f1] border-b border-gray-300 px-3 py-1.5 font-bold text-gray-800">各流派本月产出贡献占比</div>
+                        <table class="w-full border-collapse text-xs">
+                            <thead><tr class="bg-gray-50 text-[11px] text-gray-500 text-left"><th class="p-2">流派</th><th class="p-2 text-right">编制</th><th class="p-2 text-right">流派产出</th><th class="p-2">贡献占比</th><th class="p-2">羁绊状态</th></tr></thead>
+                            <tbody>${factionRows}</tbody>
+                        </table>
+                    </div>
+                    <div class="bg-white border border-gray-300 rounded-sm overflow-hidden">
+                        <div class="bg-[#f3f2f1] border-b border-gray-300 px-3 py-1.5 font-bold text-gray-800">本月单体产出 Top 5 明星员工</div>
+                        <table class="w-full border-collapse text-xs">
+                            <thead><tr class="bg-gray-50 text-[11px] text-gray-500 text-left"><th class="p-2">排名</th><th class="p-2">员工</th><th class="p-2">工位</th><th class="p-2 text-right">单体产出</th><th class="p-2 text-right">占比</th><th class="p-2 text-right">操作</th></tr></thead>
+                            <tbody>${top5Rows}</tbody>
+                        </table>
+                    </div>
+                </div>
+                <div class="bg-white border border-gray-300 rounded-sm overflow-hidden">
+                    <div class="bg-[#f3f2f1] border-b border-gray-300 px-3 py-1.5 font-bold text-gray-800">历史季度 KPI 考核达成走势明细表</div>
+                    <div class="overflow-x-auto">
+                        <table class="w-full border-collapse text-xs">
+                            <thead><tr class="bg-gray-50 text-[11px] text-gray-500 text-left"><th class="p-2">考核周期</th><th class="p-2">季度审计要求</th><th class="p-2 text-right">KPI 指标</th><th class="p-2 text-right">实际达成</th><th class="p-2 text-right">考核结论</th></tr></thead>
+                            <tbody>${histRows}</tbody>
+                        </table>
+                    </div>
+                </div>
+            `;
+        }
+
+        function renderSheet3() {
+            const roiWrap = document.getElementById('sheet-3-roi-wrap');
+            if (roiWrap && lastEvalData) {
+                const boardCells = getAllBoardUnits()
+                    .map(x => lastEvalData.cells[x.r][x.c])
+                    .filter(Boolean)
+                    .map(c => {
+                        const invested = c.tpl.cost * (c.u.star === 1 ? 1 : c.u.star === 2 ? 3 : 9);
+                        return { ...c, invested, roi: c.final / Math.max(1, invested) };
+                    })
+                    .sort((a, b) => a.roi - b.roi);
+
+                const rowsHtml = boardCells.length > 0 ? boardCells.map(c => {
+                    const roiBadge = c.roi < 6
+                        ? `<span class="px-1.5 py-0.5 rounded bg-red-100 text-red-700 font-semibold">偏低 (可优化)</span>`
+                        : c.roi >= 20 ? `<span class="px-1.5 py-0.5 rounded bg-emerald-100 text-emerald-800 font-semibold">超高 ROI</span>` : `<span class="text-gray-600">正常</span>`;
+                    return `
+                        <tr class="border-t border-gray-200 hover:bg-gray-50">
+                            <td class="p-2 num-cell font-semibold text-gray-600">${COL_LETTERS[c.c]}${c.r + 1}</td>
+                            <td class="p-2 font-bold text-gray-900">${c.tpl.name} <span class="text-purple-700">${getStarText(c.u.star)}</span></td>
+                            <td class="p-2"><span class="px-1 rounded text-[10px] ${FACTIONS[c.tpl.faction].cls}">${FACTIONS[c.tpl.faction].label}</span></td>
+                            <td class="p-2 text-right num-cell text-amber-700">¥${c.invested}</td>
+                            <td class="p-2 text-right num-cell font-bold text-[#185c37]">+${formatNum(c.final)}</td>
+                            <td class="p-2 text-right num-cell font-semibold">${c.roi.toFixed(1)}</td>
+                            <td class="p-2">${roiBadge}</td>
+                            <td class="p-2 text-right"><button onclick="focusGridUnitFromSheet(${c.r}, ${c.c})" class="text-[#217346] hover:underline font-medium">定位调整</button></td>
+                        </tr>
+                    `;
+                }).join('') : `<tr><td colspan="8" class="p-4 text-center text-gray-400">当前无在岗员工</td></tr>`;
+
+                roiWrap.innerHTML = `
+                    <div class="bg-white border border-gray-300 rounded-sm overflow-hidden">
+                        <div class="bg-[#f3f2f1] border-b border-gray-300 px-3 py-1.5 flex items-center justify-between flex-wrap gap-2">
+                            <span class="font-bold text-gray-800">在岗全员人力投入产出比（ROI）核算台账（按 ROI 由低到高排序）</span>
+                            <span class="text-[11px] text-gray-500">注：光环/经济辅助型员工单体 ROI 偏低属正常现象</span>
+                        </div>
+                        <div class="overflow-x-auto max-h-72 overflow-y-auto">
+                            <table class="w-full border-collapse text-xs">
+                                <thead class="sticky top-0 bg-gray-50">
+                                    <tr class="text-[11px] text-gray-500 text-left border-b border-gray-200">
+                                        <th class="p-2">工位</th><th class="p-2">姓名 / 星级</th><th class="p-2">流派</th><th class="p-2 text-right">折算投入</th><th class="p-2 text-right">单体产出</th><th class="p-2 text-right">产出/投入</th><th class="p-2">人效评级</th><th class="p-2 text-right">操作</th>
+                                    </tr>
+                                </thead>
+                                <tbody>${rowsHtml}</tbody>
+                            </table>
+                        </div>
+                    </div>
+                `;
+            }
+            renderSheet3Catalog();
+        }
+
+        function renderSheet3Catalog() {
+            const grid = document.getElementById('sheet-3-catalog-grid');
+            const summary = document.getElementById('sheet-3-career-summary');
+            if (!grid) return;
+
+            const kw = (document.getElementById('sheet-3-search')?.value || '').trim().toLowerCase();
+            const fac = document.getElementById('sheet-3-faction')?.value || 'all';
+            const unlockedCnt = Object.keys(careerData.maxStarById || {}).length;
+            const threeStarCnt = Object.values(careerData.maxStarById || {}).filter(s => s >= 3).length;
+
+            if (summary) {
+                summary.textContent = `图鉴点亮：${unlockedCnt} / ${EMPLOYEE_POOL.length} ｜ 3★ 满星成就：${threeStarCnt} / ${EMPLOYEE_POOL.length} ｜ 生涯最高单月：${formatNum(careerData.bestMonthOutput || 0)} ｜ 生涯 IPO 次数：${careerData.ipoCount || 0}`;
+            }
+
+            const list = EMPLOYEE_POOL.filter(e => {
+                if (fac !== 'all' && e.faction !== fac) return false;
+                if (kw && !e.name.toLowerCase().includes(kw) && !e.desc.toLowerCase().includes(kw) && !e.short.toLowerCase().includes(kw)) return false;
+                return true;
+            });
+
+            grid.innerHTML = list.map(e => {
+                const maxStar = (careerData.maxStarById || {})[e.id] || 0;
+                const badge = maxStar >= 3
+                    ? `<span class="text-[10px] px-1.5 py-0.5 rounded bg-amber-100 text-amber-800 font-bold">★★★ 满星</span>`
+                    : maxStar > 0 ? `<span class="text-[10px] px-1.5 py-0.5 rounded bg-emerald-50 text-emerald-700 font-semibold">最高 ${getStarText(maxStar)}</span>`
+                    : `<span class="text-[10px] px-1.5 py-0.5 rounded bg-gray-100 text-gray-400">未招募</span>`;
+                return `
+                    <div class="border border-gray-200 rounded-sm p-2 rarity-${e.rarity} ${maxStar > 0 ? 'bg-white' : 'bg-gray-50/70 opacity-80'}">
+                        <div class="flex items-center justify-between gap-1">
+                            <div class="flex items-center gap-1.5 min-w-0">
+                                <span class="font-bold text-gray-900 truncate">${e.name}</span>
+                                <span class="text-[10px] px-1 rounded ${FACTIONS[e.faction].cls}">${FACTIONS[e.faction].label}</span>
+                            </div>
+                            ${badge}
+                        </div>
+                        <div class="text-[10px] text-amber-700 num-cell mt-0.5">招聘费 ¥${e.cost} · 基础 ${e.base}</div>
+                        <div class="text-[11px] text-gray-600 mt-1 leading-snug">${e.desc}</div>
+                    </div>
+                `;
+            }).join('') || `<div class="col-span-full text-center py-4 text-gray-400">未检索到匹配的员工</div>`;
+        }
+
+        /* =========================================================================
+         * 10. 老板键、存档校验、重置与启动初始化
+         * ========================================================================= */
+        function handleRestartClick() {
+            if (isAnimating) return;
+            const btn = document.getElementById('btn-restart');
+            if (!restartPending) {
+                restartPending = true;
+                if (btn) btn.textContent = '确认新开?';
+                showToast('再次点击“确认新开?”将清空当前进度并重开');
+                setTimeout(() => { restartPending = false; if (btn) btn.textContent = '新开报表'; }, 3500);
+                return;
+            }
+            restartPending = false;
+            if (btn) btn.textContent = '新开报表';
+            resetFullGame();
+        }
+
+        function toggleBossMode() {
+            isBossMode = !isBossMode;
+            const app = document.getElementById('game-app');
+            const boss = document.getElementById('boss-mode-overlay');
+            if (app) { app.classList.toggle('hidden', isBossMode); app.classList.toggle('flex', !isBossMode); }
+            if (boss) { boss.classList.toggle('hidden', !isBossMode); boss.classList.toggle('flex', isBossMode); }
+            document.title = isBossMode
+                ? '2026年度各部门费用预算与执行进度明细表_终版.xlsx'
+                : '2026_Q4_部门工位排班与人效核算表_v5.0.xlsx';
+        }
+
+        function saveGame() {
+            try {
+                localStorage.setItem(SAVE_KEY, JSON.stringify(state));
+                const statusEl = document.getElementById('ui-save-status');
+                if (statusEl) {
+                    const now = new Date();
+                    statusEl.textContent = `本地存档: ${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
+                }
+            } catch (e) {}
+        }
+
+        function showToast(msg) {
+            const box = document.getElementById('toast-box');
+            const text = document.getElementById('toast-text');
+            if (!box || !text) return;
+            text.textContent = msg;
+            box.classList.remove('opacity-0');
+            box.classList.add('opacity-100');
+            if (toastTimer) clearTimeout(toastTimer);
+            toastTimer = setTimeout(() => { box.classList.remove('opacity-100'); box.classList.add('opacity-0'); }, 2600);
+        }
+
+        function resetFullGame() {
+            const keepDiff = state ? state.difficultyMult : 1;
+            closeModal(true);
+            state = createNewState();
+            state.difficultyMult = keepDiff;
+            selectedSlot = null;
+            dragSourceSlot = null;
+            lastPreviewKey = null;
+            clearUndoStack();
+            rollShopCandidates(false);
+            syncCareerFromCurrentState();
+            saveGame();
+            switchSheet(1);
+            renderAll();
+            showToast('已新开一份空白季度报表');
+        }
+
+        function sanitizeLoadedState(parsed) {
+            if (!parsed || !Array.isArray(parsed.grid) || parsed.grid.length !== ROWS) return null;
+            if (!Array.isArray(parsed.bench) || parsed.bench.length !== BENCH_SIZE) parsed.bench = Array(BENCH_SIZE).fill(null);
+            if (typeof parsed.quarter !== 'number' || !Number.isFinite(parsed.quarter) || parsed.quarter < 1) parsed.quarter = 1;
+            if (typeof parsed.month !== 'number' || !Number.isFinite(parsed.month) || parsed.month < 1 || parsed.month > 3) parsed.month = 1;
+            if (typeof parsed.budget !== 'number' || !Number.isFinite(parsed.budget)) parsed.budget = 12;
+            if (typeof parsed.kpiCurrent !== 'number' || !Number.isFinite(parsed.kpiCurrent)) parsed.kpiCurrent = 0;
+            if (typeof parsed.rerollCost !== 'number' || !Number.isFinite(parsed.rerollCost)) parsed.rerollCost = 2;
+            if (!Array.isArray(parsed.policies)) parsed.policies = [];
+            if (!Array.isArray(parsed.shop)) parsed.shop = [];
+            if (!Array.isArray(parsed.quarterHistory)) parsed.quarterHistory = [];
+            if (typeof parsed.difficultyMult !== 'number' || !Number.isFinite(parsed.difficultyMult) || parsed.difficultyMult <= 0) parsed.difficultyMult = 1;
+            if (typeof parsed.bestMonthOutput !== 'number' || !Number.isFinite(parsed.bestMonthOutput)) parsed.bestMonthOutput = 0;
+            if (typeof parsed.totalKpiAllTime !== 'number' || !Number.isFinite(parsed.totalKpiAllTime)) parsed.totalKpiAllTime = 0;
+            if (typeof parsed.ipoAchieved !== 'boolean') parsed.ipoAchieved = false;
+            if (parsed.auditId === undefined) parsed.auditId = null;
+
+            const validIds = new Set(EMPLOYEE_POOL.map(e => e.id));
+            const validPolicyIds = new Set(POLICIES_POOL.map(p => p.id));
+            const validAuditIds = new Set(AUDIT_MODIFIERS.map(a => a.id));
+
+            parsed.policies = [...new Set(parsed.policies.filter(pid => validPolicyIds.has(pid)))];
+            if (parsed.auditId && !validAuditIds.has(parsed.auditId)) parsed.auditId = null;
+
+            const normalizeUnit = (u) => {
+                if (!u || typeof u !== 'object' || !validIds.has(u.id)) return null;
+                return {
+                    uid: u.uid || Math.random().toString(36).slice(2, 9),
+                    id: u.id,
+                    star: (typeof u.star === 'number' && u.star >= 1 && u.star <= 3) ? Math.floor(u.star) : 1,
+                    growth: (typeof u.growth === 'number' && Number.isFinite(u.growth)) ? u.growth : 0
+                };
+            };
+
+            for (let r = 0; r < ROWS; r++) {
+                if (!Array.isArray(parsed.grid[r]) || parsed.grid[r].length !== COLS) parsed.grid[r] = Array(COLS).fill(null);
+                for (let c = 0; c < COLS; c++) parsed.grid[r][c] = normalizeUnit(parsed.grid[r][c]);
+            }
+            for (let i = 0; i < BENCH_SIZE; i++) parsed.bench[i] = normalizeUnit(parsed.bench[i]);
+            parsed.shop = parsed.shop.slice(0, 4).map(s => (s && typeof s === 'object' && validIds.has(s.id)) ? {
+                id: s.id, locked: Boolean(s.locked), bought: Boolean(s.bought)
+            } : null);
+            return parsed;
+        }
+
+        function showErrorFallback(msg) {
+            const bar = document.getElementById('error-fallback-bar');
+            const msgEl = document.getElementById('error-fallback-msg');
+            if (msgEl) msgEl.textContent = `运行报错：${msg}`;
+            if (bar) { bar.classList.remove('hidden'); bar.classList.add('flex'); }
+        }
+
+        function hardResetStorageAndReload() {
+            try { localStorage.removeItem(SAVE_KEY); localStorage.removeItem(LEGACY_SAVE_KEY); } catch (e) {}
+            const bar = document.getElementById('error-fallback-bar');
+            if (bar) { bar.classList.add('hidden'); bar.classList.remove('flex'); }
+            resetFullGame();
+        }
+
+        function initGame() {
+            try {
+                loadCareerData();
+                let loaded = null;
+                try {
+                    const raw = localStorage.getItem(SAVE_KEY) || localStorage.getItem(LEGACY_SAVE_KEY);
+                    if (raw) loaded = sanitizeLoadedState(JSON.parse(raw));
+                } catch (e) {
+                    loaded = null;
+                }
+
+                if (loaded) {
+                    state = loaded;
+                    if (state.shop.length < 4 || state.shop.some(x => !x)) rollShopCandidates(true);
+                } else {
+                    state = createNewState();
+                    rollShopCandidates(false);
+                }
+
+                syncCareerFromCurrentState();
+                saveGame();
+
+                document.addEventListener('keydown', (e) => {
+                    const tag = (e.target && e.target.tagName) ? e.target.tagName.toUpperCase() : '';
+                    const isTyping = tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT';
+
+                    if (e.key === 'Escape') {
+                        const modalOpen = !document.getElementById('modal-overlay').classList.contains('hidden');
+                        if (modalOpen && !modalLocked) { closeModal(); return; }
+                        toggleBossMode();
+                        return;
+                    }
+                    if (e.key === 'Shift' && !e.repeat && !isTyping) {
+                        const now = Date.now();
+                        if (now - lastShiftKeyTime < 380) {
+                            lastShiftKeyTime = 0;
+                            toggleBossMode();
+                        } else {
+                            lastShiftKeyTime = now;
+                        }
+                        return;
+                    }
+                    if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z' && !isTyping) {
+                        e.preventDefault();
+                        performUndo();
+                    }
+                });
+
+                window.addEventListener('dragend', onSlotDragEnd);
+                renderAll();
+            } catch (err) {
+                console.error('initGame failed:', err);
+                showErrorFallback(err && err.message ? err.message : String(err));
+            }
+        }
+
+        window.addEventListener('error', (e) => {
+            if (e && e.message) showErrorFallback(e.message);
+        });
+        window.addEventListener('unhandledrejection', (e) => {
+            const msg = e && e.reason ? (e.reason.message || String(e.reason)) : '异步执行异常';
+            showErrorFallback(msg);
+        });
+
+        if (document.readyState === 'loading') {
+            document.addEventListener('DOMContentLoaded', initGame);
+        } else {
+            initGame();
+        }
+    </script>
+</body>
+</html>
